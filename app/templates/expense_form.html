@@ -1,0 +1,156 @@
+{% extends "base.html" %}
+{% block title %}Разход{% endblock %}
+{% block body %}
+<div class="row" style="justify-content:space-between;margin-bottom:10px">
+  <h1 style="margin:0">{{ 'Разход' if e.id else 'Нов разход' }}{% if e.supplier_name %} — {{ e.supplier_name }}{% endif %}</h1>
+  <a class="btn" href="{{ url_for('expenses') }}">← Разходи</a>
+</div>
+{% if e.needs_review %}<div class="flash error">Данните са разпознати автоматично — сверете ги със снимката и натиснете „Запиши“.</div>{% endif %}
+
+<div class="exp-grid">
+<div>
+<form method="post" action="{{ url_for('expense_save') }}" enctype="multipart/form-data" autocomplete="off" id="ef">{{ csrf_field() }}
+<input type="hidden" name="id" value="{{ e.id or '' }}">
+<input type="hidden" name="supplier_id" id="supplier_id" value="{{ e.supplier_id or '' }}">
+<div class="panel grid">
+  <label>Вид<select name="doc_kind">{% for k, v in EXP_KINDS.items() %}<option value="{{ k }}" {{ 'selected' if e.doc_kind == k }}>{{ v }}</option>{% endfor %}</select></label>
+  <label>Номер<input name="number" value="{{ e.number or '' }}"></label>
+  <label>Дата *<input type="date" name="doc_date" value="{{ e.doc_date or '' }}" required></label>
+  <label>Падеж<input type="date" name="due_date" value="{{ e.due_date or '' }}"></label>
+</div>
+<h2>Доставчик</h2>
+<div class="panel grid">
+  <label>ЕИК
+    <span class="inline-btn"><input name="supplier_eik" id="s_eik" value="{{ e.supplier_eik or '' }}" inputmode="numeric" maxlength="13">
+      <button class="btn" id="s_eik_btn" type="button">🔍</button></span><span id="s_eik_status" class="eik-status"></span></label>
+  <label style="grid-column:span 2">Име *<input name="supplier_name" id="s_name" value="{{ e.supplier_name or '' }}" required list="plist"></label>
+  <datalist id="plist">{% for p in partners %}<option value="{{ p.name }}">{% endfor %}</datalist>
+  <label>ДДС №<input name="supplier_vat" id="s_vat" value="{{ e.supplier_vat or '' }}"></label>
+  <label class="chk" style="grid-column:1/-1"><input type="checkbox" name="save_partner" value="1" {{ '' if e.supplier_id else 'checked' }}> Запиши доставчика в Партньори</label>
+</div>
+<h2>Суми</h2>
+<div class="panel">
+  <div class="grid">
+    <label>Данъчна основа<input name="base" id="x_base" value="{{ e.base|money if e.base else '' }}" inputmode="decimal"></label>
+    <label>ДДС<input name="vat" id="x_vat" value="{{ e.vat|money if e.vat else '' }}" inputmode="decimal"></label>
+    <label>Общо *<input name="total" id="x_total" value="{{ e.total|money if e.total else '' }}" inputmode="decimal" required></label>
+    <label>Валута<select name="currency">{% for c in ('EUR', 'BGN') %}<option {{ 'selected' if (e.currency or 'EUR') == c }}>{{ c }}</option>{% endfor %}</select></label>
+  </div>
+  <div class="row" style="margin-top:8px;gap:6px">
+    <span class="muted" style="font-size:12px">Изчисли по ставка</span>
+    <select id="x_rate" style="width:auto"><option>20</option><option>9</option><option>0</option></select>
+    <button type="button" class="btn sm" onclick="fromTotal()">от общото</button>
+    <button type="button" class="btn sm" onclick="fromBase()">от основата</button>
+    <span id="x_chk" class="eik-status"></span>
+  </div>
+</div>
+<h2>Редове <span class="muted" style="font-weight:400;text-transform:none;letter-spacing:0">— стоки и услуги от фактурата (по избор)</span></h2>
+<div class="panel">
+  <div class="tablewrap"><table class="list lines">
+    <thead><tr><th>Наименование</th><th>Мярка</th><th class="num">Кол.</th><th class="num">Ед. цена без ДДС</th><th class="num">ДДС %</th><th class="num">Стойност</th><th></th></tr></thead>
+    <tbody id="xlines"></tbody>
+  </table></div>
+  <datalist id="itemlist">{% for i in items %}<option value="{{ i.name }}">{% endfor %}</datalist>
+  <div class="row" style="margin-top:8px;justify-content:space-between">
+    <button type="button" class="btn sm" id="xadd">+ Ред</button>
+    <span class="muted" style="font-size:12px">Сума на редовете: <b id="xsum">0.00</b> <span id="xsumchk" class="eik-status"></span></span>
+  </div>
+  {% if e.id %}
+    {% if delivery %}<p class="muted" style="margin:8px 0 0">✓ Заприходено в склада — <a href="{{ url_for('delivery_view', did=delivery.id) }}">доставка от {{ delivery.doc_date|dbg }}</a>.</p>
+    {% elif e.lines %}<div style="margin-top:10px"><button class="btn" form="tostock">📦 Заприходи в склада</button>
+      <span class="muted" style="font-size:12px">— прави доставка от записаните редове (първо запишете промените)</span></div>{% endif %}
+  {% endif %}
+</div>
+<div class="panel grid">
+  <label>Категория<input name="category" value="{{ e.category or '' }}" list="cats" placeholder="гориво, материали, наем…"></label>
+  <datalist id="cats">{% for c in cats %}<option value="{{ c }}">{% endfor %}<option value="Материали"><option value="Гориво"><option value="Наем"><option value="Комунални"><option value="Телефон и интернет"><option value="Услуги"><option value="Офис"></datalist>
+  <label>Начин на плащане<input name="payment" value="{{ e.payment or '' }}" list="payments"></label>
+  <datalist id="payments">{% for p in PAYMENTS %}<option value="{{ p }}">{% endfor %}</datalist>
+  <label>Статус<select name="status"><option value="unpaid" {{ 'selected' if e.status != 'paid' }}>Неплатен</option><option value="paid" {{ 'selected' if e.status == 'paid' }}>Платен</option></select></label>
+  <label style="grid-column:1/-1">Бележка<input name="note" value="{{ e.note or '' }}"></label>
+  <label style="grid-column:1/-1">Добави файлове<input type="file" name="files" accept="image/*,application/pdf" multiple></label>
+</div>
+<div class="actions"><button class="btn primary">Запиши</button><button class="btn" name="back" value="1">Запиши и към списъка</button></div>
+</form>
+{% if e.id %}<form method="post" action="{{ url_for('expense_to_stock', exp_id=e.id) }}" id="tostock" onsubmit="return confirm('Да се заприходят редовете като доставка в склада?')">{{ csrf_field() }}</form>{% endif %}
+{% if e.id and g.role in ('owner', 'admin') %}
+<form method="post" action="{{ url_for('expense_delete', exp_id=e.id) }}" onsubmit="return confirm('Изтриване на разхода и файловете му?')" style="margin-top:10px">{{ csrf_field() }}
+  <button class="btn sm danger">Изтрий разхода</button></form>
+{% endif %}
+</div>
+
+<div>
+  {% for f in files %}
+  <div class="panel" style="padding:8px">
+    {% if f.mime.startswith('image/') %}
+      <a href="{{ url_for('expense_file', exp_id=e.id, fid=f.id) }}" target="_blank"><img src="{{ url_for('expense_file', exp_id=e.id, fid=f.id) }}" alt="{{ f.filename }}" class="exp-img"></a>
+    {% elif f.has_preview %}
+      <a href="{{ url_for('expense_file', exp_id=e.id, fid=f.id) }}" target="_blank" title="Отвори PDF"><img src="{{ url_for('expense_file', exp_id=e.id, fid=f.id, preview=1) }}" alt="{{ f.filename }}" class="exp-img" style="border:1px solid var(--line)"></a>
+    {% else %}
+      <a class="btn" href="{{ url_for('expense_file', exp_id=e.id, fid=f.id) }}" target="_blank">📄 Отвори PDF</a>
+    {% endif %}
+    <div class="row" style="justify-content:space-between;margin-top:6px">
+      <span class="muted" style="font-size:12px">{{ f.filename }}</span>
+      <span class="actions"><a class="btn sm" href="{{ url_for('expense_file', exp_id=e.id, fid=f.id, download=1) }}">⬇</a>
+        <form method="post" action="{{ url_for('expense_file_delete', exp_id=e.id, fid=f.id) }}" onsubmit="return confirm('Премахване на файла?')">{{ csrf_field() }}<button class="btn sm danger">✕</button></form></span>
+    </div>
+  </div>
+  {% else %}<div class="panel muted" style="text-align:center">Няма прикачени файлове.</div>{% endfor %}
+  {% if e.ocr_text %}<details class="panel"><summary class="muted">Разпознат текст</summary><pre style="white-space:pre-wrap;font-size:11px;max-height:400px;overflow:auto">{{ e.ocr_text }}</pre></details>{% endif %}
+</div>
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+const num = v => { const n = parseFloat(String(v ?? '').replace(/\s/g, '').replace(',', '.')); return isNaN(n) ? 0 : n; };
+const r2 = n => Math.round((n + Number.EPSILON) * 100) / 100;
+const f2 = n => r2(n).toFixed(2);
+function check() {
+  const b = num($('#x_base').value), v = num($('#x_vat').value), t = num($('#x_total').value), el = $('#x_chk');
+  if (!t) { el.textContent = ''; return; }
+  const ok = Math.abs(b + v - t) <= 0.02;
+  el.textContent = ok ? '✓ основа + ДДС = общо' : `основа + ДДС = ${f2(b + v)} ≠ ${f2(t)}`;
+  el.className = 'eik-status ' + (ok ? 'ok' : 'bad');
+}
+function fromTotal() { const r = num($('#x_rate').value), t = num($('#x_total').value); const v = r2(t * r / (100 + r)); $('#x_vat').value = f2(v); $('#x_base').value = f2(t - v); check(); }
+function fromBase() { const r = num($('#x_rate').value), b = num($('#x_base').value); const v = r2(b * r / 100); $('#x_vat').value = f2(v); $('#x_total').value = f2(b + v); check(); }
+['#x_base', '#x_vat', '#x_total'].forEach(s => $(s).addEventListener('input', check)); check();
+const PARTNERS = {{ partners|map('dict')|list|tojson }};
+const ITEMS = {{ items|map('dict')|list|tojson }};
+const XLINES = {{ e.lines|tojson }};
+const strip = v => { if (v === undefined || v === null) return ''; const s = String(v); return s.includes('.') ? s.replace(/0+$/, '').replace(/\.$/, '') : s; };
+function xadd(l = {}) {
+  const tr = document.createElement('tr');
+  tr.innerHTML = `<td class="c-name"><input name="x_name" list="itemlist"></td><td class="c-s"><input name="x_unit"></td>
+    <td class="c-s"><input name="x_qty" class="num" inputmode="decimal"></td><td class="c-m"><input name="x_price" class="num" inputmode="decimal"></td>
+    <td class="c-s"><input name="x_vat" class="num" inputmode="decimal"></td><td class="num c-m amt">0.00</td>
+    <td><input type="hidden" name="x_item"><button type="button" class="btn sm danger">✕</button></td>`;
+  const [n, u, q, p, v, iid] = tr.querySelectorAll('input');
+  n.value = l.name || ''; u.value = l.unit || 'бр.'; q.value = strip(l.qty) || ''; p.value = strip(l.price) || '';
+  v.value = strip(l.vat_rate) || {{ default_vat|tojson }}; iid.value = l.item_id || '';
+  n.addEventListener('change', () => { const it = ITEMS.find(i => i.name === n.value); iid.value = it ? it.id : ''; if (it) u.value = it.unit || 'бр.'; });
+  tr.querySelector('button').onclick = () => { tr.remove(); xsum(); };
+  tr.addEventListener('input', xsum);
+  $('#xlines').appendChild(tr); return tr;
+}
+function xsum() {
+  let s = 0;
+  for (const tr of $('#xlines').children) { const ins = tr.querySelectorAll('input'); const a = r2(num(ins[2].value) * num(ins[3].value)); s += a; tr.querySelector('.amt').textContent = f2(a); }
+  $('#xsum').textContent = f2(s);
+  const b = num($('#x_base').value), el = $('#xsumchk');
+  if (!s || !b) { el.textContent = ''; return; }
+  const ok = Math.abs(s - b) <= 0.05;
+  el.textContent = ok ? '✓ = данъчната основа' : `≠ основа ${f2(b)}`; el.className = 'eik-status ' + (ok ? 'ok' : 'bad');
+}
+$('#xadd').onclick = () => { xadd().querySelector('input').focus(); };
+XLINES.forEach(xadd); xsum();
+$('#x_base').addEventListener('input', xsum);
+$('#s_name').addEventListener('change', e => {
+  const p = PARTNERS.find(x => x.name === e.target.value);
+  if (p) { $('#supplier_id').value = p.id; $('#s_eik').value = p.eik || ''; $('#s_vat').value = p.vat_no || ''; } else $('#supplier_id').value = '';
+});
+eikLookup({eik: '#s_eik', button: '#s_eik_btn', status: '#s_eik_status', endpoint: '{{ url_for('api_lookup', local=1) }}',
+  fields: {name: '#s_name', vat_no: '#s_vat'}, onPartner: d => { $('#supplier_id').value = d.partner_id; },
+  onOther: () => { $('#supplier_id').value = ''; }});
+</script>
+{% endblock %}

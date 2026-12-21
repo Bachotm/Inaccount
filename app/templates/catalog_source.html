@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}{{ s.name or 'Ценова листа' }}{% endblock %}
+{% block body %}
+<div class="row" style="justify-content:space-between;margin-bottom:10px">
+  <h1 style="margin:0">{{ s.name or 'Нова ценова листа' }}</h1>
+  <a class="btn" href="{{ url_for('catalog_list') }}">← Каталог</a>
+</div>
+<form method="post" class="panel" autocomplete="off">{{ csrf_field() }}<input type="hidden" name="kind" value="{{ s.kind }}">
+  <div class="grid">
+    <label style="grid-column:span 2">Име *<input name="name" value="{{ s.name or '' }}" required></label>
+    {% if s.kind == 'odoo' %}
+    <label style="grid-column:span 2">Адрес на B2B платформата<input name="base_url" value="{{ s.base_url or '' }}" placeholder="https://b2b.dostavchik.bg"></label>
+    <label>Потребител (email)<input name="login" value="{{ s.login or '' }}" autocomplete="off"></label>
+    <label>Парола {% if s.password_enc %}<span class="pill">записана</span>{% endif %}
+      <input type="password" name="password" autocomplete="new-password" placeholder="{{ 'без промяна' if s.password_enc else '' }}"></label>
+    <label style="grid-column:1/-1">Само категории (по избор, по една на ред или със запетая)
+      <textarea name="categories" rows="2" placeholder="/shop/category/videonabliudenie-1429">{{ s.categories or '' }}</textarea></label>
+    {% endif %}
+    <label>Надценка по подразбиране, %<input name="markup" value="{{ s.markup|qty if s.markup not in (None, '') else '' }}" inputmode="decimal" placeholder="от Настройки"></label>
+    <label style="grid-column:span 3">Надценка по марки<input name="brand_markups" value="{{ s.brand_markups or '' }}" placeholder="Hikvision=25, Ezviz=35, Dahua=30"></label>
+    <label class="chk" style="grid-column:1/-1"><input type="checkbox" name="prices_with_vat" value="1" {{ 'checked' if s.prices_with_vat }}> Цените в листата са <b>с ДДС</b> (ще се приведат без ДДС)</label>
+  </div>
+  <div class="actions" style="margin-top:12px"><button class="btn primary">Запиши</button></div>
+</form>
+
+{% if s.id %}
+{% if s.kind == 'odoo' %}
+<div class="panel">
+  <div class="actions">
+    <form method="post" action="{{ url_for('catalog_source_test', sid=s.id) }}">{{ csrf_field() }}<button class="btn">Тест на връзката</button></form>
+    <form method="post" action="{{ url_for('catalog_source_sync', sid=s.id) }}">{{ csrf_field() }}<button class="btn primary">⟳ Синхронизирай сега</button></form>
+  </div>
+  <p class="muted" style="font-size:12px;margin-bottom:0">
+    Последно: {{ (s.last_sync or '—')[:16]|replace('T', ' ') }} · {{ s.last_status or '' }}<br>
+    Синхронизацията влиза с вашия партньорски акаунт, обхожда магазина бавно (≈2–3 заявки/сек.) и записва модел, описание, марка, цена, наличност, снимка и линк.
+    Артикули, които вече ги няма в магазина, се скриват. Автоматично всяка нощ — вижте README (cron).</p>
+</div>
+{% endif %}
+<form method="post" action="{{ url_for('catalog_source_delete', sid=s.id) }}" onsubmit="return confirm('Изтриване на ценовата листа и всичките ѝ артикули?')">{{ csrf_field() }}
+  <button class="btn sm danger">Изтрий ценовата листа</button></form>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Импорт{% endblock %}
+{% block body %}
+<h1>Импорт от Microinvest Invoice</h1>
+<form method="post" enctype="multipart/form-data" class="panel">{{ csrf_field() }}
+  <label>Файл<input type="file" name="file" accept=".mdb,.accdb,.xlsx,.xlsm,.csv,.zip" required></label>
+  <div class="actions" style="margin-top:10px"><button class="btn primary">Качи и прегледай</button></div>
+  <p class="muted" style="font-size:12px">Нищо не се записва преди да потвърдите на следващата стъпка. Импортът е в текущата фирма — <b>{{ g.company_name }}</b>.</p>
+</form>
+<h2>Откъде да взема файла</h2>
+<div class="panel">
+  <p><b>MS Access база (по подразбиране)</b> — файлът <code>.mdb</code> на базата. Пътят се вижда в Microinvest Invoice Pro от <i>Администриране → Настройки → База данни</i> (или от връзката при стартиране). Затворете програмата и копирайте файла — най-добре направете първо архив от самата програма.</p>
+  <p><b>MySQL / MS SQL база</b> — експортирайте таблиците <code>Partners</code>, <code>Goods</code>, <code>Documents</code>, <code>Operations</code> (и <code>VATGroups</code>, ако я има) като CSV с заглавен ред и ги качете заедно в един <code>.zip</code>.</p>
+  <p><b>Excel</b> — номенклатурите „Партньори“ и „Стоки“, експортирани от Microinvest в <code>.xlsx</code> (листовете се разпознават по заглавията на колоните).</p>
+  <p class="muted" style="font-size:12px;margin-bottom:0">Партньорите се пропускат, ако вече има такъв ЕИК или име; стоките — при същото име или код; документите — при зает номер в поредицата.</p>
+</div>
+{% endblock %}

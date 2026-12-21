@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Грешка {{ code }}{% endblock %}
+{% block body %}
+<div class="panel" style="text-align:center;padding:40px">
+  <h1 style="font-size:40px;margin:0">{{ code }}</h1>
+  <p>{{ msg }}</p>
+  <a class="btn" href="{{ url_for('documents') if g.user else url_for('login') }}">Към началото</a>
+</div>
+{% endblock %}

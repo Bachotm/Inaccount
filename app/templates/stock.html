@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Склад{% endblock %}
+{% block body %}
+<div class="row" style="justify-content:space-between;margin-bottom:10px">
+  <h1 style="margin:0">Склад — наличности</h1>
+  <div class="actions">
+    <a class="btn primary" href="{{ url_for('delivery_new') }}">+ Доставка</a>
+    <a class="btn" href="{{ url_for('stock_revision') }}">Ревизия</a>
+    <a class="btn" href="{{ url_for('deliveries') }}">Доставки</a>
+    <a class="btn" href="{{ url_for('stock_csv') }}">⬇ CSV</a>
+  </div>
+</div>
+{% if not rows and not q %}
+<div class="panel">
+  <p style="margin-top:0"><b>Складът още е празен.</b> Как да започнете:</p>
+  <ol style="margin-bottom:0">
+    <li>Отбележете кои артикули са <b>стоки</b> (в <a href="{{ url_for('items') }}">Стоки и услуги</a> — отметки + „Следи в склада“). Услугите не се следят.</li>
+    <li>Въведете началните наличности с <a href="{{ url_for('stock_revision') }}">Ревизия</a> или първа <a href="{{ url_for('delivery_new') }}">Доставка</a>.</li>
+    <li>От тази дата фактурите изписват стоките автоматично, а кредитните известия ги връщат.</li>
+  </ol>
+</div>
+{% else %}
+<form class="panel row"><label>Търсене<input name="q" value="{{ q }}" placeholder="име или код"></label><button class="btn">Търси</button></form>
+<div class="tablewrap"><table class="list">
+  <thead><tr><th>Код</th><th>Артикул</th><th>Мярка</th><th class="num">Наличност</th><th class="num">Мин.</th><th class="num">Ср. доставна</th><th class="num">Стойност</th><th class="num">Продажна</th></tr></thead>
+  <tbody>{% for r in rows %}
+  <tr class="{{ 'neg' if r.qty < 0 }} {{ 'low' if r.low }}">
+    <td>{{ r.code or '' }}</td><td><a href="{{ url_for('stock_item', iid=r.id) }}">{{ r.name }}</a></td><td>{{ r.unit }}</td>
+    <td class="num qtycell"><b>{{ r.qty|qty }}</b></td><td class="num muted">{{ r.min_qty|qty if r.min_qty else '' }}</td>
+    <td class="num">{{ r.avg_cost|money }}</td><td class="num">{{ r.value|money }}</td><td class="num">{{ r.price|money }}</td>
+  </tr>{% else %}<tr><td colspan="8" class="muted" style="text-align:center;padding:20px">Няма намерени артикули.</td></tr>{% endfor %}</tbody>
+</table></div>
+<div class="sumbar muted"><span>Обща стойност по доставни цени: <b>{{ total|money }} EUR</b></span></div>
+{% endif %}
+<p class="muted" style="font-size:12px">
+  {% if start %}Документите от {{ start|dbg }} нататък движат склада (промяна — в Настройки).{% endif %}
+  {% if untracked %} {{ untracked }} артикула не се следят (услуги или неотбелязани).{% endif %}
+  Червено — отрицателна наличност; оранжево — под минималното количество.
+</p>
+{% endblock %}

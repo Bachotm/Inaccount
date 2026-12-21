@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}{{ it.name }} — склад{% endblock %}
+{% block body %}
+<div class="row" style="justify-content:space-between;margin-bottom:10px">
+  <h1 style="margin:0">{{ it.name }} {% if it.code %}<span class="muted" style="font-weight:400">· {{ it.code }}</span>{% endif %}</h1>
+  <div class="actions"><a class="btn" href="{{ url_for('item_edit', iid=it.id) }}">Артикул</a><a class="btn" href="{{ url_for('stock_list') }}">← Склад</a></div>
+</div>
+<div class="panel kv">
+  <span class="muted">Наличност</span><b>{{ lv.qty|qty }} {{ it.unit }}</b>
+  <span class="muted">Средна доставна цена</span><span>{{ lv.avg_cost|money }}</span>
+  <span class="muted">Стойност</span><span>{{ lv.value|money }}</span>
+  <span class="muted">Продажна цена</span><span>{{ it.price|money }}</span>
+  {% if not it.stock_tracked %}<span class="muted">Внимание</span><span class="badge unpaid">не се следи в склада</span>{% endif %}
+</div>
+<h2>Движения</h2>
+<div class="tablewrap"><table class="list">
+  <thead><tr><th>Дата</th><th>Вид</th><th>Документ</th><th class="num">Количество</th><th class="num">Цена</th><th class="num">Наличност след</th></tr></thead>
+  <tbody>{% for m in moves %}<tr>
+    <td>{{ m.move_date|dbg }}</td><td>{{ MOVE_KINDS.get(m.kind, m.kind) }}</td>
+    <td>{% if m.document_id %}<a href="{{ url_for('doc_view', doc_id=m.document_id) }}">{{ DOC_TYPES[m.doc_type] }} {{ m.doc_number }}</a> <span class="muted">{{ m.p_name }}</span>
+      {% elif m.delivery_id %}<a href="{{ url_for('delivery_view', did=m.delivery_id) }}">Доставка {{ m.dlv_number or '' }}</a> <span class="muted">{{ m.supplier_name }}</span>
+      {% else %}<span class="muted">{{ m.note or '' }}</span>{% endif %}</td>
+    <td class="num" style="color:{{ 'var(--ok)' if m.qty|float > 0 else 'var(--bad)' }}">{{ '+' if m.qty|float > 0 }}{{ m.qty|qty }}</td>
+    <td class="num">{{ m.unit_cost|money if m.unit_cost|float else '' }}</td><td class="num"><b>{{ m.balance|qty }}</b></td>
+  </tr>{% else %}<tr><td colspan="6" class="muted" style="text-align:center;padding:20px">Няма движения.</td></tr>{% endfor %}</tbody>
+</table></div>
+{% endblock %}

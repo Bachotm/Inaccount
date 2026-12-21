@@ -1,0 +1,19 @@
+{# Полета за данни на фирма; f = стойности, lookup_ep = endpoint за ЕИК търсене #}
+<div class="grid">
+  <label>ЕИК / Булстат
+    <span class="inline-btn"><input name="company_eik" id="c_eik" value="{{ f.company_eik or '' }}" inputmode="numeric" maxlength="13">
+      <button class="btn" id="c_eik_btn" type="button" title="Търси в Търговския регистър">🔍</button></span>
+    <span id="c_eik_status" class="eik-status"></span></label>
+  <label style="grid-column:span 2">Име на фирмата *<input name="company_name" id="c_name" value="{{ f.company_name or '' }}" required></label>
+  <label>ДДС №<input name="company_vat_no" id="c_vat" value="{{ f.company_vat_no or '' }}" placeholder="BG..."></label>
+  <label>МОЛ<input name="company_mol" id="c_mol" value="{{ f.company_mol or '' }}"></label>
+  <label>Град<input name="company_city" id="c_city" value="{{ f.company_city or 'София' }}"></label>
+  <label style="grid-column:span 2">Адрес<input name="company_address" id="c_address" value="{{ f.company_address or '' }}"></label>
+  <label>Телефон<input name="company_phone" value="{{ f.company_phone or '' }}"></label>
+  <label>Email на фирмата<input type="email" name="company_email" value="{{ f.company_email or '' }}"></label>
+  <label class="chk" style="grid-column:1/-1"><input type="checkbox" name="vat_registered" value="1" {{ 'checked' if f.vat_registered != '0' and (f.vat_registered or not f.company_name) }}> Регистрирана по ЗДДС</label>
+</div>
+<script>
+eikLookup({eik: '#c_eik', button: '#c_eik_btn', status: '#c_eik_status', endpoint: '{{ url_for(lookup_ep) }}',
+  fields: {name: '#c_name', vat_no: '#c_vat', mol: '#c_mol', city: '#c_city', address: '#c_address'}});
+</script>

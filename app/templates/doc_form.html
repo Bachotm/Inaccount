@@ -1,0 +1,208 @@
+{% extends "base.html" %}
+{% block title %}{{ DOC_TYPES[doc.doc_type] }} {{ doc.number }}{% endblock %}
+{% block body %}
+<h1>{{ 'Редакция' if doc.id else 'Нов документ' }}: {{ DOC_TYPES[doc.doc_type] }}</h1>
+<form method="post" action="{{ url_for('doc_save') }}" id="docform" autocomplete="off">{{ csrf_field() }}
+<input type="hidden" name="id" value="{{ doc.id or '' }}">
+<input type="hidden" name="partner_id" id="partner_id" value="{{ doc.partner_id or '' }}">
+<input type="hidden" name="ref_doc_id" id="ref_doc_id" value="{{ doc.ref_doc_id or '' }}">
+
+<div class="panel grid">
+  <input type="hidden" name="doc_type" value="{{ doc.doc_type }}"><input type="hidden" name="currency" value="{{ doc.currency or 'EUR' }}"><input type="hidden" name="from_offer" value="{{ doc.from_offer or '' }}">
+  <label>Вид документ<input value="{{ DOC_TYPES[doc.doc_type] }}" disabled></label>
+  <label>Номер<input name="number" value="{{ doc.number }}" maxlength="10" inputmode="numeric" required></label>
+  <label>Дата<input type="date" name="doc_date" value="{{ doc.doc_date }}" required></label>
+  <label>Дата на данъчно събитие<input type="date" name="tax_date" value="{{ doc.tax_date }}"></label>
+  <label>Срок за плащане<input type="date" name="due_date" value="{{ doc.due_date }}"></label>
+  <label>Начин на плащане<input name="payment" value="{{ doc.payment }}" list="payments"></label>
+  <datalist id="payments">{% for p in PAYMENTS %}<option value="{{ p }}">{% endfor %}</datalist>
+  <label>Място на сделката<input name="place" value="{{ doc.place }}"></label>
+</div>
+
+<div class="panel" id="refbox" style="{{ '' if doc.doc_type in ('credit','debit') else 'display:none' }}">
+  <div class="grid">
+    <label>Към фактура<select id="ref_pick"><option value="">— избери —</option>
+      {% for i in invoices %}<option value="{{ i.id }}" data-n="{{ i.number }}" data-d="{{ i.doc_date }}" {{ 'selected' if doc.ref_doc_id|string == i.id|string }}>{{ i.number }} · {{ i.doc_date|dbg }} · {{ i.p_name }}</option>{% endfor %}
+    </select></label>
+    <label>Номер на фактурата<input name="ref_number" id="ref_number" value="{{ doc.ref_number or '' }}"></label>
+    <label>Дата на фактурата<input type="date" name="ref_date" id="ref_date" value="{{ doc.ref_date or '' }}"></label>
+  </div>
+</div>
+
+<h2>Получател</h2>
+<div class="panel">
+  <div class="grid">
+    <label>Избор от партньори<select id="partner_pick"><option value="">— нов / ръчно —</option>
+      {% for p in partners %}<option value="{{ p.id }}" {{ 'selected' if doc.partner_id|string == p.id|string }}>{{ p.name }}{% if p.eik %} · {{ p.eik }}{% endif %}</option>{% endfor %}
+    </select></label>
+    <label>ЕИК / ЕГН
+      <span class="inline-btn"><input name="p_eik" id="p_eik" value="{{ doc.p_eik }}" inputmode="numeric" maxlength="13" placeholder="въведете за автопопълване">
+        <button class="btn" id="p_eik_btn" type="button" title="Търси в Търговския регистър">🔍</button></span>
+      <span id="p_eik_status" class="eik-status"></span></label>
+    <label>Име на фирма / лице<input name="p_name" id="p_name" value="{{ doc.p_name }}" required></label>
+    <label>ДДС №<input name="p_vat_no" id="p_vat_no" value="{{ doc.p_vat_no }}"></label>
+    <label>МОЛ<input name="p_mol" id="p_mol" value="{{ doc.p_mol }}"></label>
+    <label>Град<input name="p_city" id="p_city" value="{{ doc.p_city }}"></label>
+    <label>Адрес<input name="p_address" id="p_address" value="{{ doc.p_address }}"></label>
+    <label>Email за изпращане<input type="email" name="p_email" id="p_email" value="{{ doc.p_email or '' }}"></label>
+  </div>
+  <label class="chk" style="margin-top:8px"><input type="checkbox" name="save_partner" value="1" checked> Запиши/обнови в номенклатурата Партньори</label>
+</div>
+
+<h2>Редове</h2>
+<div class="panel">
+  <div class="row" style="margin-bottom:8px;gap:18px">
+    <label class="chk"><input type="checkbox" name="prices_with_vat" id="with_vat" value="1" {{ 'checked' if doc.prices_with_vat|int }}> Цените са <b>с ДДС</b></label>
+    <span class="muted" style="font-size:12px" id="vat_hint"></span>
+  </div>
+  <div class="tablewrap">
+  <table class="list lines">
+    <thead><tr><th>Наименование</th><th>Мярка</th><th class="num">Кол.</th><th class="num" id="th_price">Ед. цена без ДДС</th><th class="num">Отст. %</th><th class="num">ДДС %</th><th class="num" id="th_amt">Стойност</th><th></th></tr></thead>
+    <tbody id="lines"></tbody>
+  </table>
+  </div>
+  <datalist id="itemlist">{% for i in items %}<option value="{{ i.name }}">{% endfor %}</datalist>
+  <div class="row" style="margin-top:10px;align-items:flex-start">
+    <button type="button" class="btn" id="addline">+ Ред</button>
+    <div class="totals" id="totals"></div>
+  </div>
+</div>
+
+<div class="panel grid">
+  <label style="grid-column:span 2">Основание за неначисляване на ДДС (при 0%)
+    <input name="vat_reason" value="{{ doc.vat_reason or '' }}" list="reasons"></label>
+  <datalist id="reasons">
+    <option value="чл. 113, ал. 9 от ЗДДС"><option value="чл. 21, ал. 2 от ЗДДС"><option value="чл. 53, ал. 1 от ЗДДС">
+    <option value="чл. 7 от ЗДДС"><option value="чл. 28 от ЗДДС"><option value="чл. 163а от ЗДДС"><option value="чл. 82, ал. 2 от ЗДДС">
+  </datalist>
+  <label>Съставил<input name="compiled_by" value="{{ doc.compiled_by or '' }}"></label>
+  <label>Получил<input name="received_by" value="{{ doc.received_by or '' }}"></label>
+  <label style="grid-column:1/-1">Забележка<textarea name="note">{{ doc.note or '' }}</textarea></label>
+</div>
+
+<div class="actions">
+  <button class="btn primary">Запиши</button>
+  <a class="btn" href="{{ url_for('doc_view', doc_id=doc.id) if doc.id else url_for('documents') }}">Отказ</a>
+</div>
+</form>
+
+<script>
+const ITEMS = {{ items|map('dict')|list|tojson }};
+const PARTNERS = {{ partners|map('dict')|list|tojson }};
+const INIT = {{ lines|tojson }};
+const DEFAULT_VAT = {{ default_vat|tojson }};
+const STOCK = {{ stock_map|tojson }};
+const STOCK_MOVES = {{ (doc.doc_type == 'invoice')|tojson }};
+const $ = s => document.querySelector(s);
+const num = v => { const n = parseFloat(String(v ?? '').replace(',', '.').replace(/\s/g, '')); return isNaN(n) ? 0 : n; };
+const r2 = n => Math.round((n + Number.EPSILON) * 100) / 100;
+const fmt = n => n.toLocaleString('bg-BG', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const strip = v => { if (v === undefined || v === null) return ''; const s = String(v); return s.includes('.') ? s.replace(/0+$/, '').replace(/\.$/, '') : s; };
+
+function addLine(l = {}) {
+  const tr = document.createElement('tr');
+  tr.innerHTML = `
+    <td class="c-name"><input name="l_name" list="itemlist" value=""><div class="stockinfo"></div></td>
+    <td class="c-s"><input name="l_unit" value=""></td>
+    <td class="c-s"><input name="l_qty" class="num" inputmode="decimal"></td>
+    <td class="c-m"><input name="l_price" class="num" inputmode="decimal"></td>
+    <td class="c-s"><input name="l_disc" class="num" inputmode="decimal"></td>
+    <td class="c-s"><input name="l_vat" class="num" inputmode="decimal"></td>
+    <td class="num c-m amt">0,00</td>
+    <td><input type="hidden" name="l_item"><button type="button" class="btn sm danger" title="Премахни">✕</button></td>`;
+  const [n, u, q, p, d, v, iid] = tr.querySelectorAll('input');
+  iid.value = l.item_id || '';
+  n.value = l.name || ''; u.value = l.unit || 'бр.'; q.value = strip(l.qty) || '1';
+  p.value = strip(l.price) || ''; d.value = strip(l.discount) === '0' ? '' : strip(l.discount); v.value = strip(l.vat_rate) || DEFAULT_VAT;
+  n.addEventListener('change', () => {
+    const it = ITEMS.find(i => i.name === n.value);
+    iid.value = it ? it.id : '';
+    if (it) {
+      u.value = it.unit || 'бр.'; v.value = strip(it.vat_rate);
+      // цените в номенклатурата са без ДДС; при въвеждане с ДДС се добавя ставката
+      p.value = $('#with_vat').checked ? strip(String(r2(num(it.price) * (100 + num(it.vat_rate)) / 100))) : strip(it.price);
+    }
+    recalc();
+  });
+  tr.querySelector('button').onclick = () => { tr.remove(); recalc(); };
+  tr.addEventListener('input', recalc);
+  $('#lines').appendChild(tr);
+  return tr;
+}
+
+function stockHints() {
+  if (!STOCK_MOVES) return;
+  const need = {};
+  for (const tr of $('#lines').children) {
+    const ins = tr.querySelectorAll('input');
+    const id = ins[6].value;
+    if (id && id in STOCK) need[id] = (need[id] || 0) + Math.abs(num(ins[2].value));
+  }
+  for (const tr of $('#lines').children) {
+    const ins = tr.querySelectorAll('input'), id = ins[6].value, box = tr.querySelector('.stockinfo');
+    if (!(id && id in STOCK)) { box.textContent = ''; continue; }
+    const avail = STOCK[id];
+    box.textContent = 'Наличност: ' + avail.toLocaleString('bg-BG') + (need[id] > avail ? ' — недостиг!' : '');
+    box.className = 'stockinfo ' + (need[id] > avail ? 'bad' : 'muted');
+  }
+}
+
+function recalc() {
+  stockHints();
+  const withVat = $('#with_vat').checked;
+  $('#th_price').textContent = withVat ? 'Ед. цена с ДДС' : 'Ед. цена без ДДС';
+  $('#th_amt').textContent = withVat ? 'Стойност с ДДС' : 'Стойност';
+  $('#vat_hint').textContent = withVat ? 'ДДС се изважда от сумата; във фактурата се показват цени без ДДС, както изисква ЗДДС.' : '';
+  const byRate = {};
+  for (const tr of $('#lines').children) {
+    const [, , q, p, d, v] = tr.querySelectorAll('input');
+    const amt = r2(num(q.value) * num(p.value) * (100 - num(d.value)) / 100);
+    tr.querySelector('.amt').textContent = fmt(amt);
+    const rate = num(v.value);
+    byRate[rate] = (byRate[rate] || 0) + amt;
+  }
+  let base = 0, vat = 0, html = '';
+  Object.keys(byRate).map(Number).sort((a, b) => b - a).forEach(rate => {
+    let b, t;
+    if (withVat) { const g = r2(byRate[rate]); t = r2(g * rate / (100 + rate)); b = r2(g - t); }
+    else { b = r2(byRate[rate]); t = r2(b * rate / 100); }
+    base += b; vat += t;
+    html += `<div><span>Основа ${rate}%</span><span>${fmt(b)}</span></div><div><span>ДДС ${rate}%</span><span>${fmt(t)}</span></div>`;
+  });
+  html += `<div class="grand"><span>Сума за плащане</span><span>${fmt(r2(base + vat))} {{ doc.currency or 'EUR' }}</span></div>`;
+  $('#totals').innerHTML = html;
+}
+
+$('#with_vat').addEventListener('change', () => {
+  // въведените цени се превръщат (с ДДС <-> без ДДС), за да не се промени сумата на документа
+  const toGross = $('#with_vat').checked;
+  for (const tr of $('#lines').children) {
+    const [, , , p, , v] = tr.querySelectorAll('input');
+    if (!p.value.trim()) continue;
+    const k = (100 + num(v.value)) / 100;
+    p.value = strip(String(toGross ? r2(num(p.value) * k) : Math.round(num(p.value) / k * 10000) / 10000));
+  }
+  recalc();
+});
+$('#addline').onclick = () => { addLine().querySelector('input').focus(); recalc(); };
+(INIT.length ? INIT : [{}]).forEach(addLine);
+recalc();
+
+$('#partner_pick').onchange = e => {
+  const p = PARTNERS.find(x => String(x.id) === e.target.value);
+  $('#partner_id').value = p ? p.id : '';
+  if (!p) return;
+  for (const k of ['name', 'eik', 'vat_no', 'mol', 'city', 'address', 'email']) $('#p_' + k).value = p[k] || '';
+};
+eikLookup({eik: '#p_eik', button: '#p_eik_btn', status: '#p_eik_status', endpoint: '{{ url_for('api_lookup', local=1) }}',
+  fields: {name: '#p_name', vat_no: '#p_vat_no', mol: '#p_mol', city: '#p_city', address: '#p_address', email: '#p_email'},
+  onPartner: d => { $('#partner_id').value = d.partner_id; $('#partner_pick').value = d.partner_id; },
+  onOther: () => { $('#partner_id').value = ''; $('#partner_pick').value = ''; }});
+$('#ref_pick').onchange = e => {
+  const o = e.target.selectedOptions[0];
+  $('#ref_doc_id').value = o.value;
+  $('#ref_number').value = o.dataset.n || '';
+  $('#ref_date').value = o.dataset.d || '';
+};
+</script>
+{% endblock %}

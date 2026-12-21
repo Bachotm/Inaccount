@@ -1,0 +1,8 @@
+.git
+.github
+data
+tools
+deploy
+*.zip
+*.md
+**/__pycache__

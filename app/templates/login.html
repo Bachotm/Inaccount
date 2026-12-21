@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Вход{% endblock %}
+{% block mainclass %}auth{% endblock %}
+{% block body %}
+<h1>🧾 Вход</h1>
+<form method="post" class="panel" style="display:flex;flex-direction:column;gap:10px">{{ csrf_field() }}
+  <input type="hidden" name="next" value="{{ request.args.get('next', '') }}">
+  <label>Потребителско име<input name="username" autocomplete="username" required autofocus></label>
+  <label>Парола<input type="password" name="password" autocomplete="current-password" required></label>
+  <label class="chk"><input type="checkbox" name="remember" value="1" checked> Запомни ме за 30 дни</label>
+  <button class="btn primary" style="justify-content:center">Вход</button>
+</form>
+{% if reg_open %}<p class="muted" style="text-align:center">Нямате профил? <a href="{{ url_for('register') }}">Регистрация на фирма</a></p>{% endif %}
+{% endblock %}

@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}Нова доставка{% endblock %}
+{% block body %}
+<h1>Нова доставка</h1>
+<form method="post" autocomplete="off">{{ csrf_field() }}
+<input type="hidden" name="supplier_id" id="supplier_id" value="{{ f.supplier_id or '' }}">
+<div class="panel grid">
+  <label>Дата *<input type="date" name="doc_date" value="{{ f.doc_date or '' }}" required></label>
+  <label>№ на фактурата на доставчика<input name="doc_number" value="{{ f.doc_number or '' }}"></label>
+  <label>Избор от партньори<select id="supplier_pick"><option value="">— нов / ръчно —</option>
+    {% for p in partners %}<option value="{{ p.id }}" {{ 'selected' if f.supplier_id|string == p.id|string }}>{{ p.name }}{% if p.eik %} · {{ p.eik }}{% endif %}</option>{% endfor %}</select></label>
+  <label>ЕИК
+    <span class="inline-btn"><input name="supplier_eik" id="s_eik" value="{{ f.supplier_eik or '' }}" inputmode="numeric" maxlength="13">
+      <button class="btn" id="s_eik_btn" type="button">🔍</button></span><span id="s_eik_status" class="eik-status"></span></label>
+  <label style="grid-column:span 2">Доставчик *<input name="supplier_name" id="s_name" value="{{ f.supplier_name or '' }}" required></label>
+  <input type="hidden" name="supplier_vat" id="s_vat"><input type="hidden" name="supplier_city" id="s_city">
+  <input type="hidden" name="supplier_address" id="s_address"><input type="hidden" name="supplier_mol" id="s_mol">
+  <label class="chk" style="grid-column:1/-1"><input type="checkbox" name="save_partner" value="1" checked> Запиши доставчика в Партньори</label>
+</div>
+
+<h2>Стоки</h2>
+<div class="panel">
+  <div class="tablewrap"><table class="list lines">
+    <thead><tr><th>Артикул</th><th>Мярка</th><th class="num">Количество</th><th class="num">Доставна цена без ДДС</th><th class="num">Стойност</th><th></th></tr></thead>
+    <tbody id="lines"></tbody>
+  </table></div>
+  <datalist id="itemlist">{% for i in items %}<option value="{{ i.name }}">{% endfor %}</datalist>
+  <div class="row" style="margin-top:10px;justify-content:space-between">
+    <button type="button" class="btn" id="addline">+ Ред</button>
+    <div><span class="muted">Общо без ДДС:</span> <b id="total">0,00</b></div>
+  </div>
+  <p class="muted" style="font-size:12px;margin-bottom:0">Непознато наименование създава нов артикул (стока). Задайте му продажна цена после в „Стоки и услуги“.</p>
+</div>
+<div class="panel"><label>Бележка<input name="note" value="{{ f.note or '' }}"></label></div>
+<div class="actions"><button class="btn primary">Запиши доставката</button><a class="btn" href="{{ url_for('deliveries') }}">Отказ</a></div>
+</form>
+
+<script>
+const ITEMS = {{ items|map('dict')|list|tojson }};
+const PARTNERS = {{ partners|map('dict')|list|tojson }};
+const INIT = {{ lines|tojson }};
+const $ = s => document.querySelector(s);
+const num = v => { const n = parseFloat(String(v ?? '').replace(',', '.').replace(/\s/g, '')); return isNaN(n) ? 0 : n; };
+const fmt = n => n.toLocaleString('bg-BG', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+function addLine(l = {}) {
+  const tr = document.createElement('tr');
+  tr.innerHTML = `<td class="c-name"><input name="l_name" list="itemlist"></td><td class="c-s"><input name="l_unit"></td>
+    <td class="c-s"><input name="l_qty" class="num" inputmode="decimal"></td><td class="c-m"><input name="l_cost" class="num" inputmode="decimal"></td>
+    <td class="num c-m amt">0,00</td><td><input type="hidden" name="l_item"><button type="button" class="btn sm danger">✕</button></td>`;
+  const [n, u, q, c, iid] = tr.querySelectorAll('input');
+  n.value = l.name || ''; u.value = l.unit || 'бр.'; q.value = l.qty || ''; c.value = l.cost || ''; iid.value = l.item_id || '';
+  n.addEventListener('change', () => { const it = ITEMS.find(i => i.name === n.value); iid.value = it ? it.id : ''; if (it) u.value = it.unit || 'бр.'; });
+  tr.querySelector('button').onclick = () => { tr.remove(); recalc(); };
+  tr.addEventListener('input', recalc);
+  $('#lines').appendChild(tr); return tr;
+}
+function recalc() {
+  let t = 0;
+  for (const tr of $('#lines').children) { const [, , q, c] = tr.querySelectorAll('input'); const a = num(q.value) * num(c.value); t += a; tr.querySelector('.amt').textContent = fmt(a); }
+  $('#total').textContent = fmt(t);
+}
+$('#addline').onclick = () => addLine().querySelector('input').focus();
+(INIT.length ? INIT : [{}, {}, {}]).forEach(addLine); recalc();
+$('#supplier_pick').onchange = e => {
+  const p = PARTNERS.find(x => String(x.id) === e.target.value);
+  $('#supplier_id').value = p ? p.id : '';
+  if (p) { $('#s_name').value = p.name; $('#s_eik').value = p.eik || ''; }
+};
+eikLookup({eik: '#s_eik', button: '#s_eik_btn', status: '#s_eik_status', endpoint: '{{ url_for('api_lookup', local=1) }}',
+  fields: {name: '#s_name', vat_no: '#s_vat', city: '#s_city', address: '#s_address', mol: '#s_mol'},
+  onPartner: d => { $('#supplier_id').value = d.partner_id; $('#supplier_pick').value = d.partner_id; },
+  onOther: () => { $('#supplier_id').value = ''; $('#supplier_pick').value = ''; }});
+</script>
+{% endblock %}

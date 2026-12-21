@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Профил{% endblock %}
+{% block body %}
+<h1>Профил — {{ g.user.username }}</h1>
+<form method="post" class="panel">{{ csrf_field() }}<input type="hidden" name="action" value="profile">
+  <div class="grid">
+    <label>Име и фамилия<input name="full_name" value="{{ g.user.full_name or '' }}"></label>
+    <label>Email (за тестови писма)<input type="email" name="email" value="{{ g.user.email or '' }}"></label>
+  </div>
+  <div class="actions" style="margin-top:10px"><button class="btn primary">Запиши</button></div>
+</form>
+<h2>Смяна на парола</h2>
+<form method="post" class="panel">{{ csrf_field() }}<input type="hidden" name="action" value="password">
+  <div class="grid">
+    <label>Текуща парола<input type="password" name="old_password" autocomplete="current-password" required></label>
+    <label>Нова парола (мин. 8)<input type="password" name="password" autocomplete="new-password" minlength="8" required></label>
+    <label>Повторете<input type="password" name="password2" autocomplete="new-password" minlength="8" required></label>
+  </div>
+  <div class="actions" style="margin-top:10px"><button class="btn primary">Смени паролата</button></div>
+</form>
+<h2>Моите фирми</h2>
+<div class="panel">{% for c in g.companies %}<div>{{ c.name }} <span class="pill">{{ ROLES[c.role] }}</span></div>{% else %}<span class="muted">Няма.</span>{% endfor %}</div>
+{% endblock %}

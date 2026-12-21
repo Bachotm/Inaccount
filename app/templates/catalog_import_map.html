@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Импорт — колони{% endblock %}
+{% block body %}
+<h1>Импорт — {{ count }} реда</h1>
+<form method="post">{{ csrf_field() }}<input type="hidden" name="go" value="1">
+<h2>Колони</h2>
+<div class="panel grid">
+  {% for k, (label, _) in FIELDS.items() %}
+  <label>{{ label }}{{ ' *' if k in ('cost',) }}<select name="m_{{ k }}">
+    <option value="">— няма —</option>{% for h in head %}<option {{ 'selected' if mapping.get(k) == h }}>{{ h }}</option>{% endfor %}</select></label>
+  {% endfor %}
+</div>
+<h2>Преглед</h2>
+<div class="tablewrap"><table class="list">
+  <thead><tr>{% for h in head %}<th>{{ h }}</th>{% endfor %}</tr></thead>
+  <tbody>{% for r in sample %}<tr>{% for h in head %}{% set v = r[h] or "" %}<td>{% if v.startswith("/cimg/") %}<img src="{{ v }}" alt="" style="width:44px;height:44px;object-fit:contain;background:#fff">{% else %}{{ v|truncate(160) }}{% endif %}</td>{% endfor %}</tr>{% endfor %}</tbody>
+</table></div>
+<h2>Къде</h2>
+<div class="panel grid">
+  <label style="grid-column:span 2">Ценова листа<select name="source_id" id="src">
+    <option value="">— нова —</option>{% for s in sources %}<option value="{{ s.id }}" {{ 'selected' if preselect == s.id|string }}>{{ s.name }} ({{ s.n }})</option>{% endfor %}</select></label>
+  <label style="grid-column:span 2" id="newname">Име на новата листа<input name="new_name" placeholder="напр. Доставчик 11.2026"></label>
+  <label>Марка за всички (ако няма колона)<input name="default_brand"></label>
+  <label>Валута<select name="currency"><option>EUR</option><option {{ 'selected' if cur_guess == 'BGN' }}>BGN</option></select></label>
+  <label>Надценка, %<input name="markup" inputmode="decimal" placeholder="от Настройки"></label>
+  <label class="chk" style="grid-column:1/-1"><input type="checkbox" name="prices_with_vat" value="1"> Цените във файла са <b>с ДДС</b></label>
+  <label class="chk" style="grid-column:1/-1"><input type="checkbox" name="replace" value="1" checked> Скрий артикулите от листата, които ги няма в новия файл</label>
+</div>
+<div class="actions"><button class="btn primary">Импортирай</button><a class="btn" href="{{ url_for('catalog_import') }}">Друг файл</a></div>
+</form>
+<script>
+const src = document.getElementById('src'), nn = document.getElementById('newname');
+const upd = () => nn.style.display = src.value ? 'none' : ''; src.onchange = upd; upd();
+</script>
+{% endblock %}

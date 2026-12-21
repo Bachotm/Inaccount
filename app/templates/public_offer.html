@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="bg">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Оферта № {{ offer_no(o.number) }} — {{ s.company_name }}</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+<style>
+  .pub { max-width: 920px; margin: 24px auto; padding: 0 16px; }
+  .pub-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; margin-bottom: 14px; }
+  .pub-head h1 { font-size: 24px; margin: 0; }
+  .parties { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .pl-img { width: 48px; height: 48px; object-fit: contain; background: #fff; border-radius: 4px; }
+  @media (max-width: 640px) { .parties { grid-template-columns: 1fr; } .hide-sm { display: none; } table.list td, table.list th { padding: 6px 5px; } }
+</style>
+</head>
+<body>
+<div class="pub">
+  {% for cat, msg in get_flashed_messages(with_categories=true) %}<div class="flash {{ cat }}">{{ msg }}</div>{% endfor %}
+  {% if o.status == 'accepted' %}<div class="flash ok">✓ Офертата е приета{% if o.response_name %} от {{ o.response_name }}{% endif %}.</div>
+  {% elif o.status == 'rejected' %}<div class="flash error">Офертата е отказана.</div>
+  {% elif expired %}<div class="flash error">Валидността на офертата е изтекла на {{ o.valid_until|dbg }} — свържете се с нас за актуални цени.</div>{% endif %}
+  <div class="pub-head">
+    <div>{% if s.logo %}<img src="{{ url_for('public_offer_logo', token=token, v=s.logo.split('v=')[-1]) }}" alt="{{ s.company_name }}" style="{{ LOGO_CSS.get(s.logo_size or 'm', LOGO_CSS['m']) }};width:auto;height:auto;margin-bottom:6px;display:block">{% endif %}
+      <div class="muted">{{ s.company_name }}</div>
+      <h1>Оферта № {{ offer_no(o.number) }}</h1>
+      <div class="muted">от {{ o.offer_date|dbg }}{% if o.valid_until %} · валидна до {{ o.valid_until|dbg }}{% endif %}</div>
+      {% if o.title %}<div style="margin-top:4px"><b>{{ o.title }}</b></div>{% endif %}</div>
+    <div class="actions">
+      <a class="btn primary" href="{{ url_for('public_offer_pdf', token=token, download=1) }}">⬇ PDF</a>
+      <a class="btn" href="{{ url_for('public_offer_xlsx', token=token) }}">⬇ Excel</a>
+    </div>
+  </div>
+  <div class="parties">
+    <div class="panel"><div class="muted">До</div><b>{{ o.p_name }}</b>{% if o.p_mol %}<br>{{ o.p_mol }}{% endif %}{% if o.p_city or o.p_address %}<br>{{ o.p_city }}{% if o.p_address %}, {{ o.p_address }}{% endif %}{% endif %}</div>
+    <div class="panel"><div class="muted">От</div><b>{{ s.company_name }}</b>{% if o.prepared_by %}<br>{{ o.prepared_by }}{% endif %}
+      {% if s.company_phone %}<br>{{ s.company_phone }}{% endif %}{% if s.company_email %}<br>{{ s.company_email }}{% endif %}</div>
+  </div>
+  {% if o.intro %}<p style="white-space:pre-line">{{ o.intro }}</p>{% endif %}
+  {% set vp = o.show_vat_prices %}
+  <div class="tablewrap"><table class="list">
+    <thead><tr>{% if o.show_images %}<th class="hide-sm"></th>{% endif %}<th>Модел</th><th>Описание</th><th class="num">Кол.</th><th class="num hide-sm">Ед. цена{{ ' с ДДС' if vp }}</th><th class="num">Общо{{ ' с ДДС' if vp }}</th></tr></thead>
+    <tbody>{% for l in res.lines %}
+      {% if l.kind == 'section' %}<tr><td colspan="6" style="background:color-mix(in srgb, var(--accent) 8%, transparent)"><b>{{ l.name }}</b></td></tr>
+      {% elif l.kind == 'note' %}<tr><td colspan="6" class="muted"><i>{{ l.name }}</i></td></tr>
+      {% else %}{% set k = (100 + l.vat_rate) / 100 if vp else 1 %}
+      <tr class="{{ 'muted' if l.optional }}">{% if o.show_images %}<td class="hide-sm">{% if l.image_url %}<img src="{{ l.image_url }}" class="pl-img" alt="" loading="lazy">{% endif %}</td>{% endif %}
+        <td><b>{{ l.model or '' }}</b>{% if l.brand %}<br><span class="muted" style="font-size:12px">{{ l.brand }}</span>{% endif %}</td>
+        <td>{{ l.name }}{% if l.optional %} <span class="pill">по избор</span>{% endif %}{% if l.discount %} <span class="pill">−{{ l.discount|qty }}%</span>{% endif %}</td>
+        <td class="num">{{ l.qty|qty }} {{ l.unit }}</td><td class="num hide-sm">{{ (l.price * k)|money }}</td><td class="num"><b>{{ (l.amount * k)|money }}</b></td></tr>
+      {% endif %}{% endfor %}</tbody>
+  </table></div>
+  <div class="row" style="margin:12px 0;align-items:flex-start">
+    <div style="flex:1;min-width:240px">{% if o.terms %}<div class="panel"><b>Условия</b><p style="white-space:pre-line;margin:6px 0 0">{{ o.terms }}</p></div>{% endif %}
+      {% if o.note %}<p class="muted" style="white-space:pre-line">{{ o.note }}</p>{% endif %}</div>
+    <div class="totals panel">
+      {% if res.discount %}<div><span>Сума</span><span>{{ res.subtotal|money }}</span></div><div><span>Отстъпка {{ res.discount|qty }}%</span><span>−{{ res.discount_amount|money }}</span></div>{% endif %}
+      <div><span>Общо без ДДС</span><span>{{ res.base|money }}</span></div>
+      {% for t in res.totals %}<div><span>ДДС {{ t.rate|qty }}%</span><span>{{ t.vat|money }}</span></div>{% endfor %}
+      <div class="grand"><span>Обща сума</span><span>{{ res.total|money }} {{ o.currency or 'EUR' }}</span></div>
+      {% if res.optional_total %}<div class="muted" style="font-size:12px"><span>По избор (не е включено)</span><span>{{ res.optional_total|money }}</span></div>{% endif %}
+    </div>
+  </div>
+  {% if o.status in ('draft', 'sent') and not expired %}
+  <div class="panel" id="respond">
+    <b>Вашият отговор</b>
+    <form method="post" action="{{ url_for('public_offer_respond', token=token) }}" class="grid" style="margin-top:8px">{{ csrf_field() }}
+      <label>Име и фамилия<input name="name" maxlength="120"></label>
+      <label style="grid-column:span 2">Коментар (по избор)<input name="note" maxlength="2000"></label>
+      <div class="actions" style="grid-column:1/-1">
+        <button class="btn primary" name="action" value="accept">✓ Приемам офертата</button>
+        <button class="btn" name="action" value="reject" onclick="return confirm('Да откажем офертата?')">Отказвам</button>
+      </div>
+    </form>
+  </div>
+  {% endif %}
+  <p class="muted" style="font-size:12px;text-align:center;margin-top:30px">{{ s.company_name }}{% if s.company_email %} · {{ s.company_email }}{% endif %}{% if s.company_phone %} · {{ s.company_phone }}{% endif %}</p>
+</div>
+</body>
+</html>

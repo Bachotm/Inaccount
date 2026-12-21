@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% block title %}{{ DOC_TYPES[doc.doc_type] }} {{ doc.number }}{% endblock %}
+{% block body %}
+<div class="row" style="justify-content:space-between;margin-bottom:10px">
+  <h1 style="margin:0"><span class="t-{{ doc.doc_type }}">{{ DOC_TYPES[doc.doc_type] }}</span> № {{ doc.number }} <span class="muted" style="font-weight:400">/ {{ doc.doc_date|dbg }}</span>
+    <span class="badge {{ doc.status }}" style="vertical-align:middle">{{ STATUSES[doc.status] }}</span></h1>
+  <div class="actions">
+    <a class="btn primary" href="{{ url_for('doc_send', doc_id=doc.id) }}">✉ Изпрати</a>
+    <a class="btn" href="{{ url_for('doc_pdf', doc_id=doc.id) }}" target="_blank">PDF</a>
+    <a class="btn" href="{{ url_for('doc_pdf', doc_id=doc.id, copy=1) }}" target="_blank">PDF оригинал + копие</a>
+    <a class="btn" href="{{ url_for('doc_edit', doc_id=doc.id) }}">Редакция</a>
+  </div>
+</div>
+{% if not smtp_ok %}<p class="muted" style="font-size:12px;margin-top:-4px">Email изпращането изисква SMTP настройки на фирмата{% if g.role in ('owner','admin') %} — <a href="{{ url_for('settings') }}#email">настрой</a>{% endif %}.</p>{% endif %}
+
+<div class="panel grid">
+  <div><div class="muted">Получател</div><b>{{ doc.p_name }}</b><br>
+    {% if doc.p_eik %}ЕИК {{ doc.p_eik }}<br>{% endif %}{% if doc.p_vat_no %}ДДС № {{ doc.p_vat_no }}<br>{% endif %}
+    {{ doc.p_city }}{% if doc.p_address %}, {{ doc.p_address }}{% endif %}{% if doc.p_email %}<br><span class="muted">{{ doc.p_email }}</span>{% endif %}</div>
+  <div><div class="muted">Данъчно събитие</div>{{ doc.tax_date|dbg }}</div>
+  <div><div class="muted">Плащане</div>{{ doc.payment }}{% if doc.due_date %}<br>срок {{ doc.due_date|dbg }}{% endif %}</div>
+  {% if doc.ref_number %}<div><div class="muted">Към фактура</div>
+    {% if doc.ref_doc_id %}<a href="{{ url_for('doc_view', doc_id=doc.ref_doc_id) }}">{{ doc.ref_number }}</a>{% else %}{{ doc.ref_number }}{% endif %} / {{ doc.ref_date|dbg }}</div>{% endif %}
+</div>
+
+<div class="tablewrap">
+<table class="list">
+  <thead><tr><th>#</th><th>Наименование</th><th>Мярка</th><th class="num">Кол.</th><th class="num">Ед. цена</th><th class="num">Отст.%</th><th class="num">ДДС%</th><th class="num">Стойност</th></tr></thead>
+  <tbody>{% for l in lines %}
+    <tr><td>{{ loop.index }}</td><td>{{ l.name }}</td><td>{{ l.unit }}</td><td class="num">{{ l.qty|qty }}</td><td class="num">{{ l.price|uprice }}</td>
+      <td class="num">{{ l.discount|qty if l.discount|float else '' }}</td><td class="num">{{ l.vat_rate|qty }}</td><td class="num">{{ l.amount|money }}</td></tr>
+  {% endfor %}</tbody>
+</table>
+</div>
+<div class="row" style="margin:12px 0">
+  <div class="muted" style="flex:1;min-width:240px"><b>Словом:</b> {{ words }}
+    {% if doc.vat_reason and vat == 0 %}<br>Основание за неначисляване на ДДС: {{ doc.vat_reason }}{% endif %}
+    {% if doc.note %}<br>Забележка: {{ doc.note }}{% endif %}</div>
+  <div class="totals panel">
+    {% for t in totals %}<div><span>Основа {{ t.rate|qty }}%</span><span>{{ t.base|money }}</span></div><div><span>ДДС {{ t.rate|qty }}%</span><span>{{ t.vat|money }}</span></div>{% endfor %}
+    <div class="grand"><span>Сума за плащане</span><span>{{ total|money }} {{ doc.currency or "EUR" }}</span></div>
+  </div>
+</div>
+
+<h2>Публичен линк</h2>
+<div class="panel">
+  {% if share_url %}
+  <div class="share"><input id="share_url" value="{{ share_url }}" readonly onclick="this.select()">
+    <button class="btn" type="button" onclick="copyText('#share_url', this)">Копирай</button>
+    <a class="btn" href="{{ share_url }}" target="_blank">Отвори</a></div>
+  <p class="muted" style="font-size:12px;margin:8px 0 0">
+    {% if doc.view_count %}Отворен от клиента {{ doc.view_count }} път(и), първо на {{ doc.viewed_at[:16] }} (UTC).{% else %}Още не е отварян от клиента.{% endif %}
+    Всеки с линка вижда документа и може да изтегли PDF.</p>
+  <form method="post" action="{{ url_for('doc_share', doc_id=doc.id) }}" style="margin-top:8px" onsubmit="return confirm('Старият линк ще спре да работи. Продължаване?')">{{ csrf_field() }}
+    <input type="hidden" name="action" value="revoke"><button class="btn sm danger">Спри линка</button></form>
+  {% else %}
+  <form method="post" action="{{ url_for('doc_share', doc_id=doc.id) }}" class="row">{{ csrf_field() }}
+    <span class="muted" style="flex:1">Създайте уникален уеб адрес, на който клиентът вижда и изтегля документа без вход.</span>
+    <button class="btn">Създай линк</button></form>
+  {% endif %}
+</div>
+
+<div class="panel">
+  <div class="actions">
+    {% if doc.doc_type == 'proforma' %}
+      <a class="btn primary" href="{{ url_for('doc_new', type='invoice', **{'from': doc.id}) }}">→ Фактура от тази проформа</a>
+    {% endif %}
+    {% if doc.doc_type == 'invoice' %}
+      <a class="btn" href="{{ url_for('doc_new', type='credit', **{'from': doc.id}) }}">Кредитно известие</a>
+      <a class="btn" href="{{ url_for('doc_new', type='debit', **{'from': doc.id}) }}">Дебитно известие</a>
+    {% endif %}
+    <a class="btn" href="{{ url_for('doc_new', type=doc.doc_type, **{'from': doc.id}) }}">Копирай като нов</a>
+    <form method="post" action="{{ url_for('doc_status', doc_id=doc.id) }}" class="row" style="gap:6px">{{ csrf_field() }}
+      <select name="status">{% for k, v in STATUSES.items() %}<option value="{{ k }}" {{ 'selected' if doc.status == k }}>{{ v }}</option>{% endfor %}</select>
+      <button class="btn">Смени статус</button>
+    </form>
+    {% if g.role in ('owner', 'admin') %}
+    <form method="post" action="{{ url_for('doc_delete', doc_id=doc.id) }}" onsubmit="return confirm('Изтриване на документа? За издадени фактури по-правилно е да се анулират (статус Анулирана) или да се издаде кредитно известие.')">{{ csrf_field() }}
+      <button class="btn danger">Изтрий</button>
+    </form>
+    {% endif %}
+  </div>
+  {% if related %}<p class="muted" style="margin:10px 0 0">Свързани: {% for r in related %}<a href="{{ url_for('doc_view', doc_id=r.id) }}">{{ DOC_TYPES[r.doc_type] }} {{ r.number }}</a> ({{ r.total|money }}){{ ', ' if not loop.last }}{% endfor %}</p>{% endif %}
+</div>
+
+{% if mails %}
+<h2>Изпращания</h2>
+<div class="tablewrap"><table class="list">
+  <thead><tr><th>Кога (UTC)</th><th>До</th><th>Тема</th><th>Статус</th></tr></thead>
+  <tbody>{% for m in mails %}<tr><td class="muted">{{ m.sent_at[:16] }}</td><td>{{ m.recipients }}</td><td>{{ m.subject }}</td>
+    <td>{% if m.status == 'sent' %}<span class="badge paid">изпратено</span>{% else %}<span class="badge cancelled" title="{{ m.error }}">грешка</span> <span class="muted mono">{{ (m.error or '')[:80] }}</span>{% endif %}</td></tr>{% endfor %}</tbody>
+</table></div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,210 @@
+{% extends "base.html" %}
+{% block title %}Оферта {{ offer_no(o.number) if o.number else '' }}{% endblock %}
+{% block body %}
+<div class="row" style="justify-content:space-between;margin-bottom:10px">
+  <h1 style="margin:0">{{ 'Редакция на оферта' if o.id else 'Нова оферта' }}</h1>
+  <a class="btn" href="{{ url_for('offer_view', oid=o.id) if o.id else url_for('offers_list') }}">Отказ</a>
+</div>
+<form method="post" action="{{ url_for('offer_save') }}" id="of" autocomplete="off">{{ csrf_field() }}
+<input type="hidden" name="id" value="{{ o.id or '' }}">
+<input type="hidden" name="partner_id" id="partner_id" value="{{ o.partner_id or '' }}">
+
+<div class="panel grid">
+  <label>Номер<input name="number" value="{{ o.number }}" inputmode="numeric" required></label>
+  <label>Дата<input type="date" name="offer_date" value="{{ o.offer_date }}" required></label>
+  <label>Валидна до<input type="date" name="valid_until" value="{{ o.valid_until or '' }}"></label>
+  <label>Изготвил<input name="prepared_by" value="{{ o.prepared_by or '' }}"></label>
+  <label style="grid-column:1/-1">Заглавие / обект (по избор)<input name="title" value="{{ o.title or '' }}" placeholder="напр. Видеонаблюдение — къща, кв. Бояна"></label>
+</div>
+
+<h2>Клиент</h2>
+<div class="panel">
+  <div class="grid">
+    <label>Избор от партньори<select id="partner_pick"><option value="">— нов / ръчно —</option>
+      {% for p in partners %}<option value="{{ p.id }}" {{ 'selected' if o.partner_id|string == p.id|string }}>{{ p.name }}{% if p.eik %} · {{ p.eik }}{% endif %}</option>{% endfor %}</select></label>
+    <label>ЕИК
+      <span class="inline-btn"><input name="p_eik" id="p_eik" value="{{ o.p_eik or '' }}" inputmode="numeric" maxlength="13">
+        <button class="btn" id="p_eik_btn" type="button">🔍</button></span><span id="p_eik_status" class="eik-status"></span></label>
+    <label style="grid-column:span 2">Име / фирма *<input name="p_name" id="p_name" value="{{ o.p_name or '' }}" required></label>
+    <label>Лице за контакт<input name="p_mol" id="p_mol" value="{{ o.p_mol or '' }}"></label>
+    <label>Телефон<input name="p_phone" id="p_phone" value="{{ o.p_phone or '' }}"></label>
+    <label>Email<input type="email" name="p_email" id="p_email" value="{{ o.p_email or '' }}"></label>
+    <label>Град<input name="p_city" id="p_city" value="{{ o.p_city or '' }}"></label>
+    <label style="grid-column:span 2">Адрес<input name="p_address" id="p_address" value="{{ o.p_address or '' }}"></label>
+    <input type="hidden" name="p_vat_no" id="p_vat_no" value="{{ o.p_vat_no or '' }}">
+  </div>
+  <label class="chk" style="margin-top:8px"><input type="checkbox" name="save_partner" value="1" checked> Запиши/обнови в Партньори</label>
+</div>
+
+<div class="panel"><label>Въведение<textarea name="intro" rows="2">{{ o.intro or '' }}</textarea></label></div>
+
+<h2>Позиции</h2>
+<div class="panel">
+  <div class="cat-search">
+    <input id="cq" placeholder="{{ '🔍 Търси в каталога: модел, описание или марка…' if has_catalog else 'Каталогът е празен — добавете ценова листа в Каталог, или въвеждайте ръчно' }}" {{ '' if has_catalog else 'disabled' }}>
+    <div id="cres" class="cat-res" hidden></div>
+  </div>
+  <div class="tablewrap" style="margin-top:8px"><table class="list lines offer-lines">
+    <thead><tr><th></th><th>Марка</th><th>Модел</th><th>Описание</th><th>Мярка</th><th class="num">Кол.</th><th class="num">Ед. цена</th>
+      <th class="num">Отст.%</th><th class="num">ДДС%</th><th class="num">Общо</th></tr></thead>
+    <tbody id="lines"></tbody>
+  </table></div>
+  <div class="row" style="margin-top:10px;align-items:flex-start;justify-content:space-between">
+    <div class="actions">
+      <button type="button" class="btn sm" onclick="addRow({kind:'item'}).querySelector('[name=l_model]').focus()">+ Ред</button>
+      <button type="button" class="btn sm" onclick="addRow({kind:'section'}).querySelector('[name=l_name]').focus()">+ Секция</button>
+      <button type="button" class="btn sm" onclick="addRow({kind:'note'}).querySelector('[name=l_name]').focus()">+ Бележка</button>
+      <button type="button" class="btn sm" onclick="addRow({kind:'item', name:'Монтаж и настройка', unit:'услуга', qty:1})">+ Монтаж</button>
+    </div>
+    <div class="totals" id="totals"></div>
+  </div>
+  <div class="grid" style="margin-top:10px">
+    <label>Обща отстъпка, %<input name="discount" id="gdisc" value="{{ o.discount|qty if o.discount else '' }}" inputmode="decimal" placeholder="0"></label>
+    <label class="chk"><input type="checkbox" name="show_images" value="1" {{ 'checked' if o.show_images }}> Снимки в PDF/Excel</label>
+    <label class="chk"><input type="checkbox" name="show_vat_prices" value="1" {{ 'checked' if o.show_vat_prices }}> Цени с ДДС в документа (за физически лица)</label>
+  </div>
+</div>
+
+<div class="panel grid">
+  <label style="grid-column:1/-1">Условия<textarea name="terms" rows="4">{{ o.terms or '' }}</textarea></label>
+  <label style="grid-column:1/-1">Забележка<textarea name="note" rows="2">{{ o.note or '' }}</textarea></label>
+</div>
+<div class="actions"><button class="btn primary">Запиши</button></div>
+</form>
+
+<script>
+const PARTNERS = {{ partners|map('dict')|list|tojson }};
+const INIT = {{ lines|tojson }};
+const DEFAULT_VAT = {{ default_vat|tojson }};
+const $ = s => document.querySelector(s);
+const num = v => { const n = parseFloat(String(v ?? '').replace(/\s/g, '').replace(',', '.')); return isNaN(n) ? 0 : n; };
+const r2 = n => Math.round((n + Number.EPSILON) * 100) / 100;
+const fmt = n => n.toLocaleString('bg-BG', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const strip = v => { if (v === undefined || v === null || v === 'None') return ''; const s = String(v); return s.includes('.') ? s.replace(/0+$/, '').replace(/\.$/, '') : s; };
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+const F = ['kind', 'brand', 'model', 'name', 'unit', 'qty', 'price', 'discount', 'vat', 'cost', 'optional', 'catalog', 'image'];
+
+function addRow(l = {}, before = null) {
+  const kind = l.kind || 'item';
+  const tr = document.createElement('tr');
+  tr.className = 'k-' + kind;
+  const hid = n => `<input type="hidden" name="l_${n}">`;
+  const mv = `<td class="mv"><button type="button" class="btn sm" data-up title="Нагоре">↑</button><button type="button" class="btn sm" data-dn title="Надолу">↓</button><button type="button" class="btn sm danger" data-del title="Изтрий реда">✕</button></td>`;
+  if (kind === 'item') {
+    tr.innerHTML = mv + `<td class="c-b"><input name="l_brand"></td><td class="c-m2"><input name="l_model"></td>
+      <td class="c-name"><input name="l_name"><div class="li-sub"><label class="opt-l" title="Показва се в офертата като опция, но не влиза в общата сума"><input type="checkbox" class="optbox"> по избор</label><span class="li-meta muted"></span></div></td><td class="c-s"><input name="l_unit"></td>
+      <td class="c-s"><input name="l_qty" class="num" inputmode="decimal"></td><td class="c-m"><input name="l_price" class="num" inputmode="decimal"></td>
+      <td class="c-s"><input name="l_discount" class="num" inputmode="decimal"></td><td class="c-s"><input name="l_vat" class="num" inputmode="decimal"></td>
+      <td class="num c-amt"><span class="amt">0,00</span>${hid('kind')}${hid('cost')}${hid('optional')}${hid('catalog')}${hid('image')}</td>`;
+  } else {
+    tr.innerHTML = mv + `<td colspan="9"><input name="l_name" class="${kind === 'section' ? 'sec-in' : 'note-in'}" placeholder="${kind === 'section' ? 'Заглавие на секция, напр. Камери' : 'Бележка към клиента'}">${['kind', 'brand', 'model', 'unit', 'qty', 'price', 'discount', 'vat', 'cost', 'optional', 'catalog', 'image'].map(hid).join('')}</td>`;
+  }
+  const set = (n, v) => { const el = tr.querySelector(`[name=l_${n}]`); if (el) el.value = v ?? ''; };
+  set('kind', kind); set('name', l.name);
+  if (kind === 'item') {
+    set('brand', l.brand); set('model', l.model); set('unit', l.unit || 'бр.'); set('qty', strip(l.qty) || '1');
+    set('price', strip(l.price)); set('discount', strip(l.discount) === '0' ? '' : strip(l.discount));
+    set('vat', strip(l.vat_rate) || DEFAULT_VAT); set('cost', strip(l.cost)); set('catalog', l.catalog_item_id || '');
+    set('image', l.image_url || ''); set('optional', l.optional ? '1' : '0');
+    tr.querySelector('.optbox').checked = !!l.optional;
+    tr.querySelector('.optbox').onchange = e => { set('optional', e.target.checked ? '1' : '0'); tr.classList.toggle('opt', e.target.checked); recalc(); };
+    tr.classList.toggle('opt', !!l.optional);
+  }
+  tr.querySelector('[data-del]').onclick = () => { tr.remove(); recalc(); };
+  tr.querySelector('[data-up]').onclick = () => { if (tr.previousElementSibling) tr.parentNode.insertBefore(tr, tr.previousElementSibling); };
+  tr.querySelector('[data-dn]').onclick = () => { if (tr.nextElementSibling) tr.parentNode.insertBefore(tr.nextElementSibling, tr); };
+  tr.addEventListener('input', recalc);
+  if (before) $('#lines').insertBefore(tr, before); else $('#lines').appendChild(tr);
+  recalc();
+  return tr;
+}
+
+function recalc() {
+  const gd = num($('#gdisc').value);
+  let sub = 0, cost = 0, opt = 0; const byRate = {};
+  for (const tr of $('#lines').children) {
+    if (!tr.classList.contains('k-item')) continue;
+    const g = n => tr.querySelector(`[name=l_${n}]`).value;
+    const amt = r2(num(g('qty')) * num(g('price')) * (100 - num(g('discount'))) / 100);
+    tr.querySelector('.amt').textContent = fmt(amt);
+    const c = num(g('cost')), meta = tr.querySelector('.li-meta');
+    const unitNet = num(g('price')) * (100 - num(g('discount'))) / 100;
+    meta.textContent = c ? `доставна ${fmt(c)} · надценка ${Math.round((unitNet - c) / c * 100)}% · марж ${unitNet ? Math.round((unitNet - c) / unitNet * 100) : 0}%` : '';
+    meta.style.color = c && unitNet < c ? 'var(--bad)' : '';
+    if (g('optional') === '1') { opt += amt; continue; }
+    sub += amt; cost += num(g('qty')) * c;
+    const rate = num(g('vat')); byRate[rate] = (byRate[rate] || 0) + amt;
+  }
+  let base = 0, vat = 0, html = '';
+  if (gd) html += `<div><span>Сума</span><span>${fmt(r2(sub))}</span></div>`;
+  for (const rate of Object.keys(byRate).map(Number).sort((a, b) => b - a)) {
+    const b = r2(byRate[rate] * (100 - gd) / 100); base += b; vat += r2(b * rate / 100);
+  }
+  if (gd) html += `<div><span>Отстъпка ${gd}%</span><span>−${fmt(r2(sub - base))}</span></div>`;
+  html += `<div><span>Общо без ДДС</span><span>${fmt(r2(base))}</span></div><div><span>ДДС</span><span>${fmt(r2(vat))}</span></div>`;
+  html += `<div class="grand"><span>Обща сума с ДДС</span><span>${fmt(r2(base + vat))} EUR</span></div>`;
+  if (opt) html += `<div class="muted" style="font-size:12px"><span>По избор (извън сумата)</span><span>${fmt(r2(opt))}</span></div>`;
+  if (cost) {
+    const m = base - cost;
+    html += `<div class="muted" style="font-size:12px;border-top:1px dashed var(--line);margin-top:6px;padding-top:6px"><span>Себестойност (вътрешно)</span><span>${fmt(r2(cost))}</span></div>
+      <div style="font-size:12px;color:${m < 0 ? 'var(--bad)' : 'var(--ok)'}"><span>Марж</span><span>${fmt(r2(m))} (${base ? Math.round(m / base * 100) : 0}%)</span></div>`;
+  }
+  $('#totals').innerHTML = html;
+}
+$('#gdisc').addEventListener('input', recalc);
+
+// ---------- търсене в каталога ----------
+let timer = null, results = [], sel = -1;
+const cq = $('#cq'), cres = $('#cres');
+function addFromCatalog(it) {
+  const empty = [...$('#lines').querySelectorAll('tr.k-item')].find(tr => !tr.querySelector('[name=l_model]').value && !tr.querySelector('[name=l_name]').value);
+  const row = {kind: 'item', brand: it.brand, model: it.model, name: it.name, unit: it.unit, qty: 1, price: it.price, cost: it.cost,
+               catalog_item_id: it.id, image_url: it.image_url, vat_rate: DEFAULT_VAT};
+  if (empty) { const nr = addRow(row, empty); empty.remove(); nr.querySelector('[name=l_qty]').focus(); }
+  else addRow(row).querySelector('[name=l_qty]').select();
+  cq.value = ''; cres.hidden = true; recalc();
+}
+function render() {
+  cres.innerHTML = results.length ? results.map((r, i) => `<div class="cat-item ${i === sel ? 'sel' : ''}" data-i="${i}">
+    ${r.image_url ? `<img src="${esc(r.image_url)}" alt="" loading="lazy">` : '<span class="noimg"></span>'}
+    <div class="ci-main"><b>${esc(r.model)}</b> <span class="muted">${esc(r.brand)}</span><div class="ci-name">${esc(r.name)}</div></div>
+    <div class="ci-price"><b>${fmt(num(r.price))}</b><div class="muted">дост. ${fmt(num(r.cost))} · ${esc(r.stock || '')}</div></div></div>`).join('')
+    : '<div class="muted" style="padding:10px">Няма намерени артикули.</div>';
+  cres.hidden = false;
+  cres.querySelectorAll('.cat-item').forEach(el => el.onmousedown = e => { e.preventDefault(); addFromCatalog(results[+el.dataset.i]); });
+}
+cq && cq.addEventListener('input', () => {
+  clearTimeout(timer);
+  const q = cq.value.trim();
+  if (q.length < 2) { cres.hidden = true; return; }
+  timer = setTimeout(async () => {
+    const r = await fetch('{{ url_for('api_catalog') }}?q=' + encodeURIComponent(q));
+    results = await r.json(); sel = results.length ? 0 : -1; render();
+  }, 200);
+});
+cq && cq.addEventListener('keydown', e => {
+  if (cres.hidden) return;
+  if (e.key === 'ArrowDown') { sel = Math.min(sel + 1, results.length - 1); render(); e.preventDefault(); }
+  else if (e.key === 'ArrowUp') { sel = Math.max(sel - 1, 0); render(); e.preventDefault(); }
+  else if (e.key === 'Enter') { e.preventDefault(); if (results[sel]) addFromCatalog(results[sel]); }
+  else if (e.key === 'Escape') cres.hidden = true;
+});
+cq && cq.addEventListener('blur', () => setTimeout(() => cres.hidden = true, 150));
+document.getElementById('of').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') e.preventDefault(); });
+
+// ---------- клиент ----------
+$('#partner_pick').onchange = e => {
+  const p = PARTNERS.find(x => String(x.id) === e.target.value);
+  $('#partner_id').value = p ? p.id : '';
+  if (!p) return;
+  for (const k of ['name', 'eik', 'vat_no', 'mol', 'city', 'address', 'email', 'phone']) { const el = $('#p_' + k); if (el) el.value = p[k] || ''; }
+};
+eikLookup({eik: '#p_eik', button: '#p_eik_btn', status: '#p_eik_status', endpoint: '{{ url_for('api_lookup', local=1) }}',
+  fields: {name: '#p_name', vat_no: '#p_vat_no', mol: '#p_mol', city: '#p_city', address: '#p_address', email: '#p_email'},
+  onPartner: d => { $('#partner_id').value = d.partner_id; $('#partner_pick').value = d.partner_id; },
+  onOther: () => { $('#partner_id').value = ''; $('#partner_pick').value = ''; }});
+
+(INIT.length ? INIT : [{kind: 'item'}]).forEach(l => addRow(l));
+recalc();
+</script>
+{% endblock %}

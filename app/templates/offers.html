@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Оферти{% endblock %}
+{% block body %}
+<div class="row" style="justify-content:space-between;margin-bottom:10px">
+  <h1 style="margin:0">Оферти</h1>
+  <div class="actions"><a class="btn primary" href="{{ url_for('offer_new') }}">+ Оферта</a><a class="btn" href="{{ url_for('catalog_list') }}">Каталог</a></div>
+</div>
+<form class="panel row" method="get">
+  <label>Търсене<input name="q" value="{{ f.q }}" placeholder="номер, клиент, обект"></label>
+  <label>Статус<select name="status"><option value="">Всички</option>
+    {% for k, v in OFFER_STATUSES.items() %}<option value="{{ k }}" {{ 'selected' if f.status == k }}>{{ v }}</option>{% endfor %}
+    <option value="expired" {{ 'selected' if f.status == 'expired' }}>Изтекли</option></select></label>
+  <label>От<input type="date" name="date_from" value="{{ f.date_from }}"></label>
+  <label>До<input type="date" name="date_to" value="{{ f.date_to }}"></label>
+  <button class="btn">Филтър</button>
+</form>
+<div class="tablewrap"><table class="list">
+  <thead><tr><th>№</th><th>Дата</th><th>Клиент</th><th>Обект</th><th>Валидна до</th><th class="num">Без ДДС</th><th class="num">С ДДС</th><th>Статус</th></tr></thead>
+  <tbody>{% for r in rows %}{% set exp = r.valid_until and r.valid_until < today and r.status in ('draft', 'sent') %}<tr>
+    <td><a href="{{ url_for('offer_view', oid=r.id) }}"><b>{{ offer_no(r.number) }}</b></a>{% if r.view_count %} <span title="Отворена от клиента {{ r.view_count }} път(и)">👁</span>{% endif %}{% if r.doc_id %} <span title="Има документ">🧾</span>{% endif %}</td>
+    <td>{{ r.offer_date|dbg }}</td><td>{{ r.p_name }}</td><td class="muted">{{ r.title or '' }}</td>
+    <td>{{ r.valid_until|dbg }}</td><td class="num">{{ r.base|money }}</td><td class="num"><b>{{ r.total|money }}</b></td>
+    <td><span class="badge {{ 'expired' if exp else r.status }}">{{ 'Изтекла' if exp else OFFER_STATUSES[r.status] }}</span></td>
+  </tr>{% else %}<tr><td colspan="8" class="muted" style="text-align:center;padding:24px">Няма оферти.</td></tr>{% endfor %}</tbody>
+</table></div>
+<div class="sumbar muted">{% for k, v in OFFER_STATUSES.items() %}{% if stats[k] %}<span>{{ v }}: <b>{{ stats[k]|money }}</b></span>{% endif %}{% endfor %}<span class="muted">(без ДДС)</span></div>
+{% endblock %}

@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>{{ 'Нов партньор' if pid == 'new' else p.name }}</h1>
+<form method="post" class="panel">{{ csrf_field() }}
+  <div class="grid">
+    <label style="grid-column:span 2">Име *<input name="name" id="name" value="{{ p.name or '' }}" required></label>
+    <label>ЕИК / ЕГН
+      <span class="inline-btn"><input name="eik" id="eik" value="{{ p.eik or '' }}" inputmode="numeric" maxlength="13">
+        <button class="btn" id="eik_btn" type="button" title="Търси в Търговския регистър">🔍</button></span>
+      <span id="eik_status" class="eik-status"></span></label>
+    <label>ДДС №<input name="vat_no" id="vat_no" value="{{ p.vat_no or '' }}" placeholder="BG..."></label>
+    <label>МОЛ<input name="mol" id="mol" value="{{ p.mol or '' }}"></label>
+    <label>Град<input name="city" id="city" value="{{ p.city or '' }}"></label>
+    <label style="grid-column:span 2">Адрес<input name="address" id="address" value="{{ p.address or '' }}"></label>
+    <label>Email<input type="email" name="email" id="email" value="{{ p.email or '' }}"></label>
+    <label>Телефон<input name="phone" value="{{ p.phone or '' }}"></label>
+    <label style="grid-column:1/-1">Бележка<textarea name="note">{{ p.note or '' }}</textarea></label>
+  </div>
+  <div class="actions" style="margin-top:12px">
+    <button class="btn primary">Запиши</button><a class="btn" href="{{ url_for('partners') }}">Отказ</a>
+    {% if pid != 'new' %}<a class="btn" href="{{ url_for('documents', q=p.eik or p.name) }}">Документи на партньора</a><a class="btn" href="{{ url_for('doc_new', type='invoice', partner=p.id) }}">+ Фактура</a>{% endif %}
+  </div>
+</form>
+{% if pid != 'new' %}
+<form method="post" action="{{ url_for('partner_delete', pid=p.id) }}" onsubmit="return confirm('Изтриване на партньора?')">{{ csrf_field() }}
+  <button class="btn danger">Изтрий партньора</button>
+</form>
+{% endif %}
+<script>
+eikLookup({eik: '#eik', button: '#eik_btn', status: '#eik_status', endpoint: '{{ url_for('api_lookup') }}',
+  fields: {name: '#name', vat_no: '#vat_no', mol: '#mol', city: '#city', address: '#address'}});
+</script>
+{% endblock %}

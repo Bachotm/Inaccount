@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Нова фирма{% endblock %}
+{% block body %}
+<h1>Нова фирма</h1>
+{% if not g.company_id %}<p class="muted">Нямате достъп до фирма. Създайте своя или помолете администратор да ви добави.</p>{% endif %}
+<form method="post">{{ csrf_field() }}
+  <div class="panel">{% set lookup_ep = 'api_lookup' %}{% include "_company_fields.html" %}</div>
+  <div class="actions"><button class="btn primary">Създай фирмата</button>
+    {% if g.company_id %}<a class="btn" href="{{ url_for('documents') }}">Отказ</a>{% endif %}</div>
+</form>
+<p class="muted" style="font-size:12px">Ще бъдете собственик на новата фирма. Превключвате между фирмите от горния десен ъгъл.</p>
+{% endblock %}

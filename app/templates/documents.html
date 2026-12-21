@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block body %}
+<div class="row" style="justify-content:space-between;margin-bottom:10px">
+  <h1 style="margin:0">Документи</h1>
+  <div class="actions">
+    <a class="btn primary" href="{{ url_for('doc_new', type='invoice') }}">+ Фактура</a>
+    <a class="btn" href="{{ url_for('doc_new', type='proforma') }}">+ Проформа</a>
+    <a class="btn" href="{{ url_for('doc_new', type='credit') }}">+ Кредитно</a>
+    <a class="btn" href="{{ url_for('doc_new', type='debit') }}">+ Дебитно</a>
+  </div>
+</div>
+
+<form class="panel row" method="get">
+  <label>Търсене<input name="q" value="{{ f.q }}" placeholder="номер, клиент, ЕИК"></label>
+  <label>Вид<select name="type"><option value="">Всички</option>
+    {% for k, v in DOC_TYPES.items() %}<option value="{{ k }}" {{ 'selected' if f.type == k }}>{{ v }}</option>{% endfor %}</select></label>
+  <label>Статус<select name="status"><option value="">Всички</option>
+    {% for k, v in STATUSES.items() %}<option value="{{ k }}" {{ 'selected' if f.status == k }}>{{ v }}</option>{% endfor %}</select></label>
+  <label>От дата<input type="date" name="date_from" value="{{ f.date_from }}"></label>
+  <label>До дата<input type="date" name="date_to" value="{{ f.date_to }}"></label>
+  <button class="btn">Филтър</button>
+  <a class="btn" href="{{ url_for('export_csv') }}?{{ query }}">⬇ CSV дневник</a>
+</form>
+
+<div class="tablewrap">
+<table class="list">
+  <thead><tr><th>Вид</th><th>Номер</th><th>Дата</th><th>Получател</th><th class="num">Основа</th><th class="num">ДДС</th><th class="num">Общо</th><th>Статус</th><th></th></tr></thead>
+  <tbody>
+  {% for r in rows %}
+    <tr>
+      <td class="t-{{ r.doc_type }}">{{ DOC_TYPES[r.doc_type] }}</td>
+      <td><a href="{{ url_for('doc_view', doc_id=r.id) }}">{{ r.number }}</a>{% if r.sent_at %} <span title="Изпратена по email">✉</span>{% endif %}{% if r.view_count %} <span title="Отворена от клиента {{ r.view_count }} път(и)">👁</span>{% endif %}</td>
+      <td>{{ r.doc_date|dbg }}</td>
+      <td>{{ r.p_name }}{% if r.p_eik %} <span class="muted">· {{ r.p_eik }}</span>{% endif %}</td>
+      <td class="num">{{ r.base|money }}</td><td class="num">{{ r.vat|money }}</td><td class="num"><b>{{ r.total|money }}</b>{% if r.currency == "BGN" %} <span class="pill">лв</span>{% endif %}</td>
+      <td><span class="badge {{ r.status }}">{{ STATUSES[r.status] }}</span></td>
+      <td><a class="btn sm" href="{{ url_for('doc_pdf', doc_id=r.id) }}" target="_blank">PDF</a></td>
+    </tr>
+  {% else %}
+    <tr><td colspan="9" class="muted" style="padding:24px;text-align:center">Няма документи. Създайте първата фактура или <a href="{{ url_for('import_upload') }}">импортирайте</a> от Microinvest.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% if total_count > rows|length %}<div class="muted" style="font-size:12px;margin:4px 0">Показани са първите 500 от {{ total_count }} — сборовете са за всички {{ total_count }}. Стеснете филтъра, за да видите останалите.</div>{% endif %}
+{% for cur, sm in sums|dictsort %}<div class="sumbar muted">
+  {% if sums|length > 1 %}<span><b>{{ cur }}</b></span>{% endif %}<span>Основа: <b>{{ sm.base|money }}</b></span><span>ДДС: <b>{{ sm.vat|money }}</b></span><span>Общо: <b>{{ sm.total|money }} {{ cur }}</b></span>
+</div>{% endfor %}
+<p class="muted" style="font-size:12px">Сборът е без проформи и анулирани; кредитните известия са с минус; документите в лева (отпреди 2026 г.) са сумирани отделно.</p>
+{% endblock %}

@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}Потребители{% endblock %}
+{% block body %}
+<h1>Потребители на {{ g.company_name }}</h1>
+<div class="tablewrap"><table class="list">
+  <thead><tr><th>Потребител</th><th>Име</th><th>Роля</th><th>Последен вход</th><th>Действия</th></tr></thead>
+  <tbody>{% for u in rows %}
+  <tr>
+    <td><b>{{ u.username }}</b>{% if u.id == g.user.id %} <span class="pill">вие</span>{% endif %}{% if not u.is_active %} <span class="pill">неактивен</span>{% endif %}{% if other.get(u.id) %}<br><span class="muted" style="font-size:12px">също в: {{ other[u.id] }}</span>{% endif %}</td>
+    <td>{{ u.full_name or '' }}{% if u.email %}<br><span class="muted">{{ u.email }}</span>{% endif %}</td>
+    <td>
+      {% if u.role == 'owner' %}{{ ROLES.owner }}
+      {% else %}
+      <form method="post" action="{{ url_for('user_update', uid=u.id) }}" class="row" style="gap:4px">{{ csrf_field() }}
+        <input type="hidden" name="action" value="role">
+        <select name="role" onchange="this.form.submit()">{% for k in ('admin', 'user') %}<option value="{{ k }}" {{ 'selected' if u.role == k }}>{{ ROLES[k] }}</option>{% endfor %}</select>
+      </form>{% endif %}
+    </td>
+    <td class="muted">{{ (u.last_login or '—')[:16] }}</td>
+    <td>
+      {% if u.role != 'owner' or g.role == 'owner' %}
+      <details><summary class="btn sm">Нова парола</summary>
+        <form method="post" action="{{ url_for('user_update', uid=u.id) }}" class="row" style="margin-top:6px">{{ csrf_field() }}
+          <input type="hidden" name="action" value="password">
+          <input type="password" name="password" minlength="8" placeholder="мин. 8 символа" required autocomplete="new-password">
+          <button class="btn sm">Задай</button></form></details>
+      {% endif %}
+      {% if u.role != 'owner' and u.id != g.user.id %}
+      <form method="post" action="{{ url_for('user_update', uid=u.id) }}" onsubmit="return confirm('Премахване на {{ u.username }} от фирмата?')" style="margin-top:4px">{{ csrf_field() }}
+        <input type="hidden" name="action" value="remove"><button class="btn sm danger">Премахни</button></form>
+      {% endif %}
+    </td>
+  </tr>{% endfor %}</tbody>
+</table></div>
+
+{% if eligible %}
+<h2>Добави съществуващ потребител</h2>
+<form method="post" class="panel row">{{ csrf_field() }}<input type="hidden" name="action" value="add_existing">
+  <label>Потребител<select name="user_id" required>
+    {% for u in eligible %}<option value="{{ u.id }}">{{ u.username }}{% if u.full_name %} — {{ u.full_name }}{% endif %}</option>{% endfor %}</select></label>
+  <label>Роля в {{ g.company_name }}<select name="role"><option value="user">Потребител</option><option value="admin">Администратор</option></select></label>
+  <button class="btn primary">Добави към фирмата</button>
+</form>
+<p class="muted" style="font-size:12px;margin-top:-6px">Потребителят влиза със същите име и парола и превключва между фирмите горе вдясно. Ролята е отделна за всяка фирма.</p>
+{% endif %}
+
+<h2>Нов потребител</h2>
+<form method="post" class="panel">{{ csrf_field() }}
+  <div class="grid">
+    <label>Потребителско име *<input name="username" value="{{ f.username or '' }}" required pattern="[A-Za-z0-9_.@\-]{3,64}" autocomplete="off"></label>
+    <label>Име и фамилия<input name="full_name" value="{{ f.full_name or '' }}"></label>
+    <label>Email<input type="email" name="email" value="{{ f.email or '' }}"></label>
+    <label>Роля<select name="role"><option value="user">Потребител — издава документи</option><option value="admin">Администратор — + настройки, потребители, импорт</option></select></label>
+    <label>Парола * (мин. 8)<input type="password" name="password" minlength="8" required autocomplete="new-password"></label>
+    <label>Повторете *<input type="password" name="password2" minlength="8" required autocomplete="new-password"></label>
+  </div>
+  <div class="actions" style="margin-top:10px"><button class="btn primary">Създай потребител</button></div>
+</form>
+<p class="muted" style="font-size:12px">Потребителят влиза с тези данни и може сам да смени паролата си от „Профил“. Ако създаде собствена фирма, ще превключва между тях.</p>
+{% endblock %}

@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Доставки{% endblock %}
+{% block body %}
+<div class="row" style="justify-content:space-between;margin-bottom:10px">
+  <h1 style="margin:0">Доставки</h1>
+  <div class="actions"><a class="btn primary" href="{{ url_for('delivery_new') }}">+ Доставка</a><a class="btn" href="{{ url_for('stock_list') }}">← Склад</a></div>
+</div>
+<div class="tablewrap"><table class="list">
+  <thead><tr><th>Дата</th><th>Документ на доставчика</th><th>Доставчик</th><th class="num">Редове</th><th class="num">Стойност</th></tr></thead>
+  <tbody>{% for d in rows %}<tr>
+    <td>{{ d.doc_date|dbg }}</td><td><a href="{{ url_for('delivery_view', did=d.id) }}">{{ d.doc_number or '№ —' }}</a></td>
+    <td>{{ d.supplier_name }}{% if d.supplier_eik %} <span class="muted">· {{ d.supplier_eik }}</span>{% endif %}</td>
+    <td class="num">{{ d.n }}</td><td class="num">{{ d.total|money }}</td>
+  </tr>{% else %}<tr><td colspan="5" class="muted" style="text-align:center;padding:20px">Няма доставки.</td></tr>{% endfor %}</tbody>
+</table></div>
+{% endblock %}

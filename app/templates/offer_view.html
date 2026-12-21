@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block title %}Оферта {{ offer_no(o.number) }}{% endblock %}
+{% block body %}
+{% set exp = o.valid_until and o.valid_until < today and o.status in ('draft', 'sent') %}
+<div class="row" style="justify-content:space-between;margin-bottom:10px">
+  <h1 style="margin:0">Оферта № {{ offer_no(o.number) }} <span class="muted" style="font-weight:400">/ {{ o.offer_date|dbg }}</span>
+    <span class="badge {{ 'expired' if exp else o.status }}" style="vertical-align:middle">{{ 'Изтекла' if exp else OFFER_STATUSES[o.status] }}</span></h1>
+  <div class="actions">
+    <a class="btn primary" href="{{ url_for('offer_send', oid=o.id) }}">✉ Изпрати</a>
+    <a class="btn" href="{{ url_for('offer_pdf', oid=o.id) }}" target="_blank">PDF</a>
+    <a class="btn" href="{{ url_for('offer_xlsx', oid=o.id) }}">Excel</a>
+    <a class="btn" href="{{ url_for('offer_edit', oid=o.id) }}">Редакция</a>
+  </div>
+</div>
+{% if not smtp_ok %}<p class="muted" style="font-size:12px;margin-top:-4px">Изпращането изисква SMTP настройки на фирмата.</p>{% endif %}
+{% if o.responded_at %}<div class="flash {{ 'ok' if o.status == 'accepted' else 'error' }}">Клиентът {{ 'прие' if o.status == 'accepted' else 'отказа' }} офертата онлайн на {{ o.responded_at[:16] }} (UTC){% if o.response_name %} — {{ o.response_name }}{% endif %}{% if o.response_note %}: „{{ o.response_note }}“{% endif %}</div>{% endif %}
+
+<div class="panel grid">
+  <div><div class="muted">Клиент</div><b>{{ o.p_name }}</b>{% if o.p_eik %}<br>ЕИК {{ o.p_eik }}{% endif %}
+    {% if o.p_mol %}<br>{{ o.p_mol }}{% endif %}{% if o.p_phone %}<br>{{ o.p_phone }}{% endif %}{% if o.p_email %}<br><span class="muted">{{ o.p_email }}</span>{% endif %}</div>
+  <div><div class="muted">Обект</div>{{ o.title or '—' }}</div>
+  <div><div class="muted">Валидна до</div>{{ o.valid_until|dbg or '—' }}</div>
+  <div><div class="muted">Изготвил</div>{{ o.prepared_by or '—' }}</div>
+</div>
+
+<div class="tablewrap"><table class="list">
+  <thead><tr><th>#</th><th>Марка</th><th>Модел</th><th>Описание</th><th class="num">Кол.</th><th class="num">Ед. цена</th><th class="num">Отст.</th><th class="num">Общо</th><th class="num">Марж</th></tr></thead>
+  <tbody>{% set ns = namespace(n=0) %}{% for l in res.lines %}
+    {% if l.kind == 'section' %}<tr><td colspan="9" style="background:color-mix(in srgb, var(--accent) 8%, transparent)"><b>{{ l.name }}</b></td></tr>
+    {% elif l.kind == 'note' %}<tr><td colspan="9" class="muted"><i>{{ l.name }}</i></td></tr>
+    {% else %}{% set ns.n = ns.n + 1 %}{% set unet = l.price * (100 - l.discount) / 100 %}
+    <tr class="{{ 'muted' if l.optional }}"><td>{{ ns.n }}</td><td>{{ l.brand or '' }}</td><td><b>{{ l.model or '' }}</b></td>
+      <td>{{ l.name }}{% if l.optional %} <span class="pill">по избор</span>{% endif %}</td>
+      <td class="num">{{ l.qty|qty }} {{ l.unit }}</td><td class="num">{{ l.price|uprice }}</td><td class="num">{{ (l.discount|qty ~ '%') if l.discount else '' }}</td>
+      <td class="num"><b>{{ l.amount|money }}</b></td>
+      <td class="num" style="font-size:12px;color:{{ 'var(--bad)' if l.cost and unet < l.cost else 'var(--muted)' }}">{% if l.cost %}{{ ((unet - l.cost) / unet * 100)|round|int if unet else 0 }}%{% endif %}</td></tr>
+    {% endif %}{% endfor %}</tbody>
+</table></div>
+
+<div class="row" style="margin:12px 0;align-items:flex-start">
+  <div style="flex:1;min-width:240px">
+    {% if res.cost_total %}<div class="panel" style="font-size:13px"><b>Вътрешно</b> (не се вижда от клиента)<div class="kv" style="margin-top:6px">
+      <span class="muted">Себестойност</span><span>{{ res.cost_total|money }}</span>
+      <span class="muted">Марж</span><span style="color:{{ 'var(--bad)' if res.margin < 0 else 'var(--ok)' }}"><b>{{ res.margin|money }}</b> ({{ res.margin_pct }}%)</span></div></div>{% endif %}
+    {% if doc %}<p>Документ: <a href="{{ url_for('doc_view', doc_id=doc.id) }}">{{ DOC_TYPES[doc.doc_type] }} № {{ doc.number }}</a></p>{% endif %}
+  </div>
+  <div class="totals panel">
+    {% if res.discount %}<div><span>Сума</span><span>{{ res.subtotal|money }}</span></div><div><span>Отстъпка {{ res.discount|qty }}%</span><span>−{{ res.discount_amount|money }}</span></div>{% endif %}
+    <div><span>Общо без ДДС</span><span>{{ res.base|money }}</span></div>
+    {% for t in res.totals %}<div><span>ДДС {{ t.rate|qty }}%</span><span>{{ t.vat|money }}</span></div>{% endfor %}
+    <div class="grand"><span>Обща сума с ДДС</span><span>{{ res.total|money }} {{ o.currency or 'EUR' }}</span></div>
+    {% if res.optional_total %}<div class="muted" style="font-size:12px"><span>По избор (извън сумата)</span><span>{{ res.optional_total|money }}</span></div>{% endif %}
+  </div>
+</div>
+
+<h2>Публичен линк</h2>
+<div class="panel">
+  {% if share_url %}
+  <div class="share"><input id="share_url" value="{{ share_url }}" readonly onclick="this.select()">
+    <button class="btn" type="button" onclick="copyText('#share_url', this)">Копирай</button><a class="btn" href="{{ share_url }}" target="_blank">Отвори</a></div>
+  <p class="muted" style="font-size:12px;margin:8px 0 0">{% if o.view_count %}Отворена от клиента {{ o.view_count }} път(и), първо на {{ o.viewed_at[:16] }} (UTC).{% else %}Още не е отваряна.{% endif %}
+    Клиентът вижда офертата, сваля PDF/Excel и може да я <b>приеме или откаже онлайн</b> — ще получите email.</p>
+  <form method="post" action="{{ url_for('offer_share', oid=o.id) }}" style="margin-top:8px">{{ csrf_field() }}<input type="hidden" name="action" value="revoke"><button class="btn sm danger">Спри линка</button></form>
+  {% else %}
+  <form method="post" action="{{ url_for('offer_share', oid=o.id) }}" class="row">{{ csrf_field() }}
+    <span class="muted" style="flex:1">Уникален адрес, на който клиентът разглежда, сваля и приема офертата.</span><button class="btn">Създай линк</button></form>
+  {% endif %}
+</div>
+
+<div class="panel"><div class="actions">
+  <a class="btn" href="{{ url_for('offer_to_doc', oid=o.id, doc_type='proforma') }}">→ Проформа</a>
+  <a class="btn" href="{{ url_for('offer_to_doc', oid=o.id, doc_type='invoice') }}">→ Фактура</a>
+  <form method="post" action="{{ url_for('offer_duplicate', oid=o.id) }}">{{ csrf_field() }}<button class="btn">Копирай като нова</button></form>
+  <form method="post" action="{{ url_for('offer_status', oid=o.id) }}" class="row" style="gap:6px">{{ csrf_field() }}
+    <select name="status">{% for k, v in OFFER_STATUSES.items() %}<option value="{{ k }}" {{ 'selected' if o.status == k }}>{{ v }}</option>{% endfor %}</select>
+    <button class="btn">Смени статус</button></form>
+  {% if g.role in ('owner', 'admin') %}<form method="post" action="{{ url_for('offer_delete', oid=o.id) }}" onsubmit="return confirm('Изтриване на офертата?')">{{ csrf_field() }}<button class="btn danger">Изтрий</button></form>{% endif %}
+</div></div>
+{% endblock %}

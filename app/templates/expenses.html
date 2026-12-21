@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Разходи{% endblock %}
+{% block body %}
+<div class="row" style="justify-content:space-between;margin-bottom:10px">
+  <h1 style="margin:0">Разходи</h1>
+  <div class="actions">
+    <a class="btn primary" href="{{ url_for('expense_new') }}">📷 Качи разход</a>
+    <a class="btn" href="{{ url_for('expense_new', manual=1) }}">+ Ръчно</a>
+  </div>
+</div>
+{% if review %}<div class="flash error">{{ review }} разход(а) чакат преглед на разпознатите данни — <a href="{{ url_for('expenses', review=1) }}">покажи</a>.</div>{% endif %}
+<form class="panel row" method="get">
+  <label>Търсене<input name="q" value="{{ f.q }}" placeholder="доставчик, номер, ЕИК"></label>
+  <label>Статус<select name="status"><option value="">Всички</option>
+    <option value="unpaid" {{ 'selected' if f.status == 'unpaid' }}>Неплатени</option><option value="paid" {{ 'selected' if f.status == 'paid' }}>Платени</option></select></label>
+  <label>Категория<select name="category"><option value="">Всички</option>{% for c in cats %}<option {{ 'selected' if f.category == c }}>{{ c }}</option>{% endfor %}</select></label>
+  <label>От<input type="date" name="date_from" value="{{ f.date_from }}"></label>
+  <label>До<input type="date" name="date_to" value="{{ f.date_to }}"></label>
+  <button class="btn">Филтър</button>
+  <a class="btn" href="{{ url_for('expenses_csv') }}?{{ query }}">⬇ CSV</a>
+  <a class="btn" href="{{ url_for('expenses_zip') }}?{{ query }}" title="Всички снимки и PDF-и за периода">⬇ Файлове (ZIP)</a>
+</form>
+<div class="tablewrap"><table class="list">
+  <thead><tr><th>Дата</th><th>Доставчик</th><th>Документ</th><th>Категория</th><th class="num">Основа</th><th class="num">ДДС</th><th class="num">Общо</th><th>Статус</th></tr></thead>
+  <tbody>{% for r in rows %}
+  <tr>
+    <td>{{ r.doc_date|dbg }}</td>
+    <td><a href="{{ url_for('expense_edit', exp_id=r.id) }}">{{ r.supplier_name or '— без доставчик —' }}</a>{% if r.supplier_eik %} <span class="muted">· {{ r.supplier_eik }}</span>{% endif %}
+      {% if r.needs_review %} <span class="pill" style="color:var(--warn)">за преглед</span>{% endif %}</td>
+    <td>{{ EXP_KINDS.get(r.doc_kind, '') }} {{ r.number or '' }}{% if r.nfiles %} <span title="{{ r.nfiles }} файл(а)">📎</span>{% endif %}</td>
+    <td class="muted">{{ r.category or '' }}</td>
+    <td class="num">{{ r.base|money }}</td><td class="num">{{ r.vat|money }}</td>
+    <td class="num"><b>{{ r.total|money }}</b>{% if r.currency == 'BGN' %} <span class="pill">лв</span>{% endif %}</td>
+    <td><form method="post" action="{{ url_for('expense_status', exp_id=r.id) }}">{{ csrf_field() }}
+      <input type="hidden" name="status" value="{{ 'unpaid' if r.status == 'paid' else 'paid' }}">
+      <button class="badge {{ r.status }}" style="background:none;cursor:pointer" title="Смени">{{ 'Платен' if r.status == 'paid' else 'Неплатен' }}</button></form></td>
+  </tr>{% else %}
+  <tr><td colspan="8" class="muted" style="text-align:center;padding:24px">Няма разходи. Снимайте или качете фактура от доставчик с „Качи разход“.</td></tr>{% endfor %}</tbody>
+</table></div>
+{% if total_count > rows|length %}<div class="muted" style="font-size:12px;margin:4px 0">Показани са първите 1000 от {{ total_count }} — сборовете са за всички {{ total_count }}. Стеснете филтъра, за да видите останалите.</div>{% endif %}
+{% for cur, sm in sums|dictsort %}<div class="sumbar muted">
+  {% if sums|length > 1 %}<span><b>{{ cur }}</b></span>{% endif %}<span>Основа: <b>{{ sm.base|money }}</b></span><span>ДДС: <b>{{ sm.vat|money }}</b></span><span>Общо: <b>{{ sm.total|money }} {{ cur }}</b></span>
+</div>{% endfor %}
+<p class="muted" style="font-size:12px">Кредитните известия от доставчици са с минус в сбора.</p>
+{% endblock %}

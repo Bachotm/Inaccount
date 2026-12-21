@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Импорт — готово{% endblock %}
+{% block body %}
+<h1>Импортът приключи</h1>
+{% set L = {'partners': 'Партньори добавени', 'partners_skipped': 'Партньори пропуснати (вече ги има)',
+            'goods': 'Стоки добавени', 'goods_skipped': 'Стоки пропуснати (вече ги има)',
+            'docs_invoice': 'Фактури', 'docs_credit': 'Кредитни известия', 'docs_debit': 'Дебитни известия', 'docs_proforma': 'Проформи',
+            'docs_skipped_dup': 'Документи пропуснати (зает номер)', 'docs_skipped_type': 'Документи пропуснати (избран вид)', 'docs_skipped_status': 'Документи пропуснати (статус)', 'docs_bgn': 'от тях в лева', 'docs_total_diff': 'Документи с разлика в сумата > 0.05 (провери ги)', 'company_fields': 'Попълнени полета на фирмата'} %}
+<div class="panel kv">
+  {% for k, v in stats.items() %}<span class="muted">{{ L.get(k, k) }}</span><b>{{ v }}</b>{% else %}<span>Нищо не беше импортирано.</span>{% endfor %}
+</div>
+<div class="actions"><a class="btn primary" href="{{ url_for('documents') }}">Към документите</a><a class="btn" href="{{ url_for('partners') }}">Партньори</a></div>
+{% endblock %}

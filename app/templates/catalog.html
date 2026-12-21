@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}Каталог{% endblock %}
+{% block body %}
+{% if running %}<meta http-equiv="refresh" content="5">{% endif %}
+<div class="row" style="justify-content:space-between;margin-bottom:10px">
+  <h1 style="margin:0">Каталог — ценови листи</h1>
+  <div class="actions">
+    <a class="btn primary" href="{{ url_for('offer_new') }}">+ Оферта</a>
+    {% if g.role in ('owner', 'admin') %}
+    <a class="btn" href="{{ url_for('catalog_import') }}">⬆ Импорт от Excel/CSV/PDF</a>
+    <a class="btn" href="{{ url_for('catalog_source', sid='new', kind='odoo') }}">+ B2B доставчик</a>
+    {% endif %}
+  </div>
+</div>
+
+{% if sources %}
+<div class="tablewrap" style="margin-bottom:14px"><table class="list">
+  <thead><tr><th>Ценова листа</th><th>Вид</th><th class="num">Артикули</th><th>Надценка</th><th>Последно обновяване</th><th></th></tr></thead>
+  <tbody>{% for s in sources %}<tr>
+    <td><a href="{{ url_for('catalog_list', source=s.id) }}"><b>{{ s.name }}</b></a></td>
+    <td class="muted">{{ 'B2B (автоматично)' if s.kind == 'odoo' else 'Файл' }}</td>
+    <td class="num">{{ s.n }}</td>
+    <td>{{ (s.markup|qty ~ '%') if s.markup not in (None, '') else '—' }}{% if s.brand_markups %} <span class="pill" title="{{ s.brand_markups }}">по марки</span>{% endif %}</td>
+    <td class="muted" style="font-size:12px">{% if s.running_since %}<b style="color:var(--accent)">⟳ {{ s.last_status }}</b>
+      {% else %}{{ (s.last_sync or '')[:16]|replace('T', ' ') }}{% if s.last_status %}<br>{{ s.last_status }}{% endif %}{% endif %}</td>
+    <td class="actions" style="justify-content:flex-end">
+      {% if g.role in ('owner', 'admin') %}
+      {% if s.kind == 'odoo' %}<form method="post" action="{{ url_for('catalog_source_sync', sid=s.id) }}">{{ csrf_field() }}
+        <button class="btn sm" {{ 'disabled' if s.running_since }}>⟳ Обнови</button></form>
+      {% else %}<a class="btn sm" href="{{ url_for('catalog_import', source=s.id) }}">⬆ Нов файл</a>{% endif %}
+      <a class="btn sm" href="{{ url_for('catalog_source', sid=s.id) }}">Настройки</a>
+      {% endif %}
+    </td></tr>{% endfor %}</tbody>
+</table></div>
+{% else %}
+<div class="panel">
+  <p style="margin-top:0"><b>Няма ценови листи.</b> Добавете:</p>
+  <ul style="margin-bottom:0">
+    <li><b>B2B доставчик</b> (магазин на Odoo с партньорска регистрация) — цените се теглят автоматично с вашия партньорски вход;</li>
+    <li><b>Excel/CSV</b> — ценова листа от всеки доставчик; колоните се разпознават и могат да се коригират.</li>
+  </ul>
+</div>
+{% endif %}
+
+<form class="panel row" method="get">
+  <label style="flex:1;min-width:200px">Търсене<input name="q" value="{{ f.q }}" placeholder="модел, описание, марка" autofocus></label>
+  <label>Марка<select name="brand"><option value="">Всички</option>{% for b in brands %}<option {{ 'selected' if f.brand == b }}>{{ b }}</option>{% endfor %}</select></label>
+  <label>Листа<select name="source"><option value="">Всички</option>{% for s in sources %}<option value="{{ s.id }}" {{ 'selected' if f.source == s.id|string }}>{{ s.name }}</option>{% endfor %}</select></label>
+  <label class="chk"><input type="checkbox" name="stock" value="1" {{ 'checked' if f.stock }}> само в наличност</label>
+  <button class="btn">Търси</button>
+</form>
+
+<div class="tablewrap"><table class="list">
+  <thead><tr><th></th><th>Марка</th><th>Модел</th><th>Описание</th><th>Наличност</th><th class="num">Доставна</th><th class="num">Надц.</th><th class="num">Продажна без ДДС</th><th>Листа</th></tr></thead>
+  <tbody>{% for r in rows %}<tr>
+    <td style="width:44px">{% if r.image_url %}<img src="{{ r.image_url }}" alt="" loading="lazy" style="width:38px;height:38px;object-fit:contain;background:#fff;border-radius:4px">{% endif %}</td>
+    <td>{{ r.brand or '' }}</td>
+    <td><b>{% if r.url %}<a href="{{ r.url }}" target="_blank" rel="noopener">{{ r.model }}</a>{% else %}{{ r.model }}{% endif %}</b></td>
+    <td>{{ r.name }}</td>
+    <td class="muted" style="font-size:12px">{{ r.stock or '' }}</td>
+    <td class="num">{{ r.net_cost|uprice }}</td><td class="num muted">{{ r.mk|qty }}%</td><td class="num"><b>{{ r.sale|money }}</b></td>
+    <td class="muted" style="font-size:12px">{{ r.source_name }}</td>
+  </tr>{% else %}<tr><td colspan="9" class="muted" style="text-align:center;padding:20px">{{ 'Няма намерени артикули.' if sources else 'Каталогът е празен.' }}</td></tr>{% endfor %}</tbody>
+</table></div>
+{% if pages > 1 %}<div class="actions" style="margin-top:10px;justify-content:center">
+  {% if page > 1 %}<a class="btn sm" href="{{ url_for('catalog_list', page=page-1, **f) }}">← Назад</a>{% endif %}
+  <span class="muted" style="align-self:center">стр. {{ page }} от {{ pages }} · {{ total }} артикула</span>
+  {% if page < pages %}<a class="btn sm" href="{{ url_for('catalog_list', page=page+1, **f) }}">Напред →</a>{% endif %}
+</div>{% else %}<p class="muted" style="font-size:12px">{{ total }} артикула. Цените са в EUR без ДДС. Продажната = доставна × (1 + надценка).</p>{% endif %}
+{% endblock %}

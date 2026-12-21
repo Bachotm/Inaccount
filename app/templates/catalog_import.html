@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Импорт на ценова листа{% endblock %}
+{% block body %}
+<div class="row" style="justify-content:space-between;margin-bottom:10px">
+  <h1 style="margin:0">Импорт на ценова листа</h1>
+  <a class="btn" href="{{ url_for('catalog_list') }}">← Каталог</a>
+</div>
+<form method="post" enctype="multipart/form-data" class="panel" onsubmit="const b=this.querySelector('button');b.disabled=true;b.textContent='Чете се…'">{{ csrf_field() }}
+  <label>Файл (.xlsx, .csv или .pdf)<input type="file" name="file" accept=".xlsx,.xlsm,.csv,.pdf" required></label>
+  <input type="hidden" name="source" value="{{ request.args.get('source', '') }}">
+  <div class="actions" style="margin-top:10px"><button class="btn primary">Качи и прегледай</button></div>
+  <p class="muted" style="font-size:12px;margin-bottom:0">На следващата стъпка се показват колоните — проверете кое е модел, описание, марка и цена. Първият лист на файла се чете; заглавният ред се намира автоматично.</p>
+  <p class="muted" style="font-size:12px;margin-bottom:0"><b>PDF</b> ценова листа: трябва да е с текст (експортирана от Excel/Word или „Print to PDF“, не сканирана) и със заглавен ред на таблицата (Модел, Описание, Марка, Цена…). Колоните се откриват по заглавието на всяка страница, многоредовите описания се събират, главните заглавия на раздели стават <b>категория</b>, а снимките на артикулите се изрязват. Голям PDF (80+ страници) се чете до 1 минута — не затваряйте страницата.</p>
+</form>
+{% endblock %}

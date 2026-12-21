@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Ревизия{% endblock %}
+{% block body %}
+<div class="row" style="justify-content:space-between;margin-bottom:10px">
+  <h1 style="margin:0">Ревизия / начални наличности</h1>
+  <a class="btn" href="{{ url_for('stock_list') }}">← Склад</a>
+</div>
+{% if others %}
+<form method="post" class="panel row">{{ csrf_field() }}<input type="hidden" name="action" value="add_item">
+  <label style="flex:1">Добави артикул в склада<select name="item_id">{% for o in others %}<option value="{{ o.id }}">{{ o.name }}{% if o.code %} · {{ o.code }}{% endif %}</option>{% endfor %}</select></label>
+  <button class="btn">Добави</button>
+</form>
+{% endif %}
+<form method="post">{{ csrf_field() }}
+<div class="panel row">
+  <label>Дата<input type="date" name="rev_date" value="{{ today }}"></label>
+  <label style="flex:1">Бележка<input name="note" placeholder="Ревизия"></label>
+</div>
+<div class="tablewrap"><table class="list lines">
+  <thead><tr><th>Артикул</th><th>Мярка</th><th class="num">По система</th><th class="num">Преброено</th><th class="num">Доставна цена*</th></tr></thead>
+  <tbody>{% for r in rows %}<tr>
+    <td>{{ r.name }}{% if r.code %} <span class="muted">· {{ r.code }}</span>{% endif %}</td><td>{{ r.unit }}</td>
+    <td class="num">{{ r.qty|qty }}</td>
+    <td class="c-s"><input name="cnt_{{ r.id }}" class="num" inputmode="decimal" placeholder="—"></td>
+    <td class="c-m"><input name="cost_{{ r.id }}" class="num" inputmode="decimal" placeholder="{{ r.avg_cost|money if r.avg_cost else 'нужна' }}"></td>
+  </tr>{% else %}<tr><td colspan="5" class="muted" style="text-align:center;padding:20px">Няма артикули в склада — добавете ги отгоре или от „Стоки и услуги“.</td></tr>{% endfor %}</tbody>
+</table></div>
+<p class="muted" style="font-size:12px">Попълнете само преброените артикули — празните не се променят. Разликата се записва като корекция.
+  *Доставната цена е нужна при първоначално въвеждане (когато артикулът няма средна цена); иначе се ползва средната.</p>
+<div class="actions"><button class="btn primary">Запиши ревизията</button></div>
+</form>
+{% endblock %}

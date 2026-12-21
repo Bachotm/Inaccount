@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}{{ send_title or ('Изпращане ' ~ doc.number) }}{% endblock %}
+{% block body %}
+<h1>{{ send_title or ('Изпращане: ' ~ DOC_TYPES[doc.doc_type] ~ ' № ' ~ doc.number) }}</h1>
+<form method="post" class="panel">{{ csrf_field() }}
+  <div class="grid">
+    <label style="grid-column:span 2">До * (няколко — със запетая)<input name="to" value="{{ f.to or '' }}" required placeholder="klient@firma.bg"></label>
+    <label>Копие (Cc)<input name="cc" value="{{ f.cc or '' }}"></label>
+    <label style="grid-column:1/-1">Тема<input name="subject" value="{{ f.subject or '' }}"></label>
+    <label style="grid-column:1/-1">Текст<textarea name="body" rows="11">{{ f.body or '' }}</textarea></label>
+  </div>
+  <div class="row" style="margin-top:8px;gap:18px">
+    <label class="chk"><input type="checkbox" name="attach" value="1" {{ 'checked' if f.attach }}> Прикачи PDF</label>
+    {% if send_title %}<label class="chk"><input type="checkbox" name="attach_xlsx" value="1" {{ 'checked' if f.attach_xlsx }}> Прикачи Excel</label>{% endif %}
+    <label class="chk"><input type="checkbox" name="save_email" value="1" {{ 'checked' if f.save_email }}> Запомни адреса към партньора</label>
+  </div>
+  <p class="muted" style="font-size:12px">Ако текстът съдържа <code>{линк}</code>, при изпращане се създава публичен адрес на документа.</p>
+  <div class="actions"><button class="btn primary">✉ Изпрати</button><a class="btn" href="{{ back_url or url_for('doc_view', doc_id=doc.id) }}">Отказ</a></div>
+</form>
+{% endblock %}

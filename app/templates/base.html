@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="bg">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Фактуриране{% endblock %}</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+<script src="{{ url_for('static', filename='app.js') }}"></script>
+</head>
+<body>
+{% if g.user %}
+<header><div class="wrap">
+  <span class="brand">🧾 Фактуриране</span>
+  {% if g.company_id %}
+  <nav>
+    {% set ep = request.endpoint or '' %}
+    <a href="{{ url_for('documents') }}" class="{{ 'on' if ep.startswith('doc') or ep == 'documents' }}">Документи</a>
+    <a href="{{ url_for('offers_list') }}" class="{{ 'on' if ep.startswith('offer') or ep.startswith('catalog') }}">Оферти</a>
+    <a href="{{ url_for('partners') }}" class="{{ 'on' if ep.startswith('partner') }}">Партньори</a>
+    <a href="{{ url_for('items') }}" class="{{ 'on' if ep.startswith('item') }}">Стоки и услуги</a>
+    <a href="{{ url_for('stock_list') }}" class="{{ 'on' if ep.startswith('stock') or ep.startswith('deliver') }}">Склад</a>
+    <a href="{{ url_for('expenses') }}" class="{{ 'on' if ep.startswith('expense') }}">Разходи</a>
+    {% if g.role in ('owner', 'admin') %}
+    <a href="{{ url_for('settings') }}" class="{{ 'on' if ep.startswith('settings') }}">Настройки</a>
+    <a href="{{ url_for('users') }}" class="{{ 'on' if ep.startswith('user') }}">Потребители</a>
+    <a href="{{ url_for('import_upload') }}" class="{{ 'on' if ep.startswith('import') }}">Импорт</a>
+    {% endif %}
+  </nav>
+  {% endif %}
+  <div class="hdr-right">
+    {% if g.companies|length > 1 %}
+    <form method="post" action="{{ url_for('company_switch') }}" class="switcher">{{ csrf_field() }}
+      <select name="cid" onchange="this.form.submit()" aria-label="Фирма">
+        {% for c in g.companies %}<option value="{{ c.id }}" {{ 'selected' if c.id == g.company_id }}>{{ c.name }}</option>{% endfor %}
+      </select>
+    </form>
+    {% elif g.company_id %}<span class="muted co-name">{{ g.company_name }}</span>{% endif %}
+    <details class="menu"><summary>{{ g.user.full_name or g.user.username }}</summary>
+      <div class="menu-pop">
+        <span class="muted" style="padding:4px 10px;font-size:12px">{{ g.user.username }}{% if g.role %} · {{ ROLES[g.role] }}{% endif %}</span>
+        <a href="{{ url_for('account') }}">Профил и парола</a>
+        <a href="{{ url_for('company_new') }}">+ Нова фирма</a>
+        <form method="post" action="{{ url_for('logout') }}">{{ csrf_field() }}<button>Изход</button></form>
+      </div>
+    </details>
+  </div>
+</div></header>
+{% endif %}
+<main class="wrap {% block mainclass %}{% endblock %}">
+  {% for cat, msg in get_flashed_messages(with_categories=true) %}<div class="flash {{ cat }}">{{ msg }}</div>{% endfor %}
+  {% block body %}{% endblock %}
+</main>
+</body>
+</html>

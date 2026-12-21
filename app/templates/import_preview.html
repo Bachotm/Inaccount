@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block title %}Импорт — преглед{% endblock %}
+{% block body %}
+<h1>Импорт — преглед</h1>
+{% set ENT = [('partners', 'Партньори'), ('goods', 'Стоки'), ('documents', 'Документи (заглавия)'), ('operations', 'Операции (редове)'), ('vatgroups', 'ДДС групи')] %}
+<form method="post">{{ csrf_field() }}
+{% for w in info.warnings %}<div class="flash error">{{ w }}</div>{% endfor %}
+{% set IP = info.schema == 'invoicepro' %}
+{% if IP %}
+<div class="flash ok">Разпознат формат: <b>Microinvest Invoice Pro (SQL Server)</b>{% if info.euro_converted %} — базата е преминала към евро{% endif %}.</div>
+{% else %}
+<h2>Разпознати таблици</h2>
+<div class="panel">
+  <div class="grid">
+  {% for key, label in ENT %}
+    <label>{{ label }}<select name="t_{{ key }}" onchange="this.form.submit()">
+      <option value="">— няма —</option>
+      {% for t in info.tables %}<option value="{{ t.name }}" {{ 'selected' if (info[key] and info[key].table == t.name) or (not info[key] and choice.get(key) == t.name) }}>{{ t.name }} ({{ t.count }})</option>{% endfor %}
+    </select></label>
+  {% endfor %}
+  </div>
+  <p class="muted" style="font-size:12px;margin:8px 0 0">Ако някоя таблица е разпозната грешно, изберете вярната — прегледът се обновява.</p>
+</div>
+{% endif %}
+
+{% for key, label in ENT[:3] %}{% set e = info[key] %}{% if e and e.map %}
+<h2>{{ label }} — {{ e.table }} <span class="pill">{{ e.count }} реда</span></h2>
+<div class="panel">
+  <div class="muted" style="font-size:12px;margin-bottom:6px">Съответствие: {% for f, col in e.map.items() %}<code>{{ f }} ← {{ col }}</code> {% endfor %}</div>
+  <div class="tablewrap"><table class="list">
+    <thead><tr>{% for f, col in e.map.items() %}<th>{{ col }}</th>{% endfor %}</tr></thead>
+    <tbody>{% for r in e.sample %}<tr>{% for f, col in e.map.items() %}<td>{{ r[col] }}</td>{% endfor %}</tr>{% endfor %}</tbody>
+  </table></div>
+</div>
+{% endif %}{% endfor %}
+
+<h2>Какво да се импортира</h2>
+<div class="panel">
+  {% if IP and info.my_company and info.my_company.company_name %}
+  <label class="chk"><input type="checkbox" name="do_company" value="1" checked> Данни на фирмата ({{ info.my_company.company_name }}{% if info.my_company.iban %}, IBAN{% endif %}) — само празните полета в Настройки</label>
+  {% endif %}
+  <label class="chk"><input type="checkbox" name="do_partners" value="1" {{ 'checked' if info.partners else 'disabled' }}> Партньори{% if info.partners %} ({{ info.partners.count }}){% endif %}</label>
+  <label class="chk"><input type="checkbox" name="do_goods" value="1" {{ 'checked' if info.goods else 'disabled' }}> Стоки и услуги{% if info.goods %} ({{ info.goods.count }}){% endif %}</label>
+  <label class="chk"><input type="checkbox" name="do_documents" value="1" {{ 'checked' if info.can_docs and info.doc_count else 'disabled' }}> Документи{% if info.can_docs %} ({{ info.doc_count }}){% else %} — нужни са таблици „Документи“ и „Операции“{% endif %}</label>
+  {% if IP and info.has_bgn %}
+  <label class="chk"><input type="checkbox" name="bgn" value="1" checked> Документите с дата преди 01.01.2026 са в <b>лева</b> (ще се пазят и показват в BGN, „Словом“ в лева)</label>
+  {% endif %}
+
+  {% if info.can_docs and info.doc_kinds %}
+  <div style="margin-top:12px">
+    <div class="muted" style="font-size:12px;margin-bottom:6px">Видове документи в базата — изберете какво е всеки:</div>
+    <div class="tablewrap"><table class="list">
+      <thead><tr><th>{{ 'Вид в Microinvest' if IP else 'Код в Microinvest' }}</th><th class="num">Брой</th><th>Пример</th><th>Импортирай като</th></tr></thead>
+      <tbody>{% for k in info.doc_kinds %}<tr>
+        <td class="mono">{{ k.key }}</td><td class="num">{{ k.count }}</td><td class="muted">№ {{ k.sample_number }}{% if k.sample_date %} от {{ k.sample_date|dbg }}{% endif %}, {{ k.sample_total|money }}{{ '' if IP else ' без ДДС' }}</td>
+        <td><select name="kind_{{ loop.index0 }}">
+          {% for v, l in [('invoice','Фактура'),('credit','Кредитно известие'),('debit','Дебитно известие'),('proforma','Проформа'),('skip','— пропусни —')] %}
+          <option value="{{ v }}" {{ 'selected' if k.guess == v }}>{{ l }}</option>{% endfor %}</select></td></tr>{% endfor %}</tbody>
+    </table></div>
+    {% if IP %}
+    <div class="muted" style="font-size:12px;margin:12px 0 6px">Статуси в Microinvest — как да се импортират:</div>
+    <div class="tablewrap"><table class="list">
+      <thead><tr><th>Статус</th><th class="num">Документи</th><th>Импортирай като</th></tr></thead>
+      <tbody>{% for name, cnt in info.doc_statuses %}{% set n = name|lower %}<tr><td>{{ name }}</td><td class="num">{{ cnt }}</td>
+        <td><select name="st_{{ loop.index0 }}">
+          {% set guess = 'skip' if ('изтр' in n or 'delet' in n) else ('cancelled' if ('анул' in n or 'cancel' in n) else 'paid') %}
+          {% for v, l in [('paid','Платена'),('unpaid','Неплатена'),('cancelled','Анулирана'),('skip','— пропусни —')] %}
+          <option value="{{ v }}" {{ 'selected' if guess == v }}>{{ l }}</option>{% endfor %}</select></td></tr>{% endfor %}</tbody>
+    </table></div>
+    {% else %}
+    <label style="margin-top:10px;max-width:260px">Статус на импортираните документи<select name="status">
+      <option value="paid">Платена</option><option value="unpaid">Неплатена</option></select></label>
+    {% endif %}
+  </div>
+  {% endif %}
+</div>
+
+<div class="actions"><button class="btn primary" name="go" value="1" onclick="return confirm('Импорт в {{ g.company_name }}?')">Импортирай</button>
+  <a class="btn" href="{{ url_for('import_upload') }}">Друг файл</a></div>
+</form>
+
+<details style="margin-top:18px"><summary class="muted">Всички таблици във файла ({{ info.tables|length }})</summary>
+  <div class="panel" style="margin-top:8px">{% for t in info.tables %}<div style="margin-bottom:6px"><b>{{ t.name }}</b> <span class="pill">{{ t.count }}</span><br><span class="muted mono">{{ t.columns|join(', ') }}</span></div>{% endfor %}</div>
+</details>
+{% endblock %}

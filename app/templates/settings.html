@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+{% block title %}Настройки{% endblock %}
+{% block body %}
+<h1>Настройки — {{ s.company_name }}</h1>
+<form method="post" id="settingsform">{{ csrf_field() }}
+<h2>Фирма (доставчик)</h2>
+<div class="panel">{% set f = s %}{% set lookup_ep = 'api_lookup' %}{% include "_company_fields.html" %}</div>
+<h2>Банка</h2>
+<div class="panel grid">
+  <label>Банка<input name="bank_name" value="{{ s.bank_name }}"></label>
+  <label style="grid-column:span 2">IBAN<input name="iban" value="{{ s.iban }}"></label>
+  <label>BIC<input name="bic" value="{{ s.bic }}"></label>
+</div>
+<h2>Документи</h2>
+<div class="panel grid">
+  <label>ДДС ставка по подразбиране, %<input name="default_vat" value="{{ s.default_vat }}"></label>
+  <label style="grid-column:span 2">Основание за 0% ДДС по подразбиране<input name="default_vat_reason" value="{{ s.default_vat_reason }}"></label>
+  <label>Място на сделката<input name="place" value="{{ s.place }}"></label>
+  <label>Съставил (по подразбиране)<input name="compiled_by" value="{{ s.compiled_by }}" placeholder="името на потребителя"></label>
+  <label>Срок за плащане, дни<input name="payment_terms_days" value="{{ s.payment_terms_days }}" inputmode="numeric"></label>
+  <label>Начален № фактури/известия<input name="next_invoice" value="{{ s.next_invoice }}" inputmode="numeric"></label>
+  <label>Начален № проформи<input name="next_proforma" value="{{ s.next_proforma }}" inputmode="numeric"></label>
+  <label class="chk" style="grid-column:1/-1"><input type="checkbox" name="prices_with_vat" value="1" {{ 'checked' if s.prices_with_vat == '1' }}> В новите документи цените се въвеждат <b>с ДДС</b> по подразбиране</label>
+  <label>Складът се води от дата<input type="date" name="stock_start" value="{{ s.stock_start }}"></label>
+</div>
+<p class="muted" style="font-size:12px">Фактурите, кредитните и дебитните известия ползват обща 10-цифрена поредица. Следващият номер е по-големият от „начален №“ и последния издаден + 1.</p>
+
+<h2 id="offers">Оферти</h2>
+<div class="panel grid">
+  <label>Начален № оферти<input name="next_offer" value="{{ s.next_offer }}" inputmode="numeric"></label>
+  <label>Валидност, дни<input name="offer_valid_days" value="{{ s.offer_valid_days }}" inputmode="numeric"></label>
+  <label>Надценка по подразбиране, %<input name="offer_markup" value="{{ s.offer_markup }}" inputmode="decimal"></label>
+  <label style="grid-column:1/-1">Въведение по подразбиране<textarea name="offer_intro" rows="2">{{ s.offer_intro }}</textarea></label>
+  <label style="grid-column:1/-1">Условия по подразбиране<textarea name="offer_terms" rows="4">{{ s.offer_terms }}</textarea></label>
+</div>
+
+<h2 id="pdf">Вид на документите (PDF)</h2>
+<div class="panel">
+  <div class="tpl-pick">
+    {% for k, v in PDF_TEMPLATES.items() %}<label><input type="radio" name="pdf_template" value="{{ k }}" {{ 'checked' if s.pdf_template == k }}><span>{{ v }}</span></label>{% endfor %}
+  </div>
+  <div class="grid" style="margin-top:10px">
+    <label>Цвят (за „Модерен“)<input type="color" name="pdf_accent" value="{{ s.pdf_accent or '#1f5fae' }}" style="height:34px;padding:2px"></label>
+    <label>Размер на логото<select name="logo_size">{% for k, v in LOGO_SIZES.items() %}<option value="{{ k }}" {{ 'selected' if (s.logo_size or 'm') == k }}>{{ v[0] }} (до {{ v[1] }}×{{ v[2] }} мм)</option>{% endfor %}</select></label>
+    <label style="grid-column:span 2">Текст в долния край на всяка страница<input name="pdf_footer" value="{{ s.pdf_footer }}" maxlength="180" placeholder="напр. www.firma.bg · тел. 0888 123 456"></label>
+  </div>
+  <div class="actions" style="margin-top:10px">
+    <button type="button" class="btn" onclick="previewPdf()">Преглед на PDF</button>
+    <span class="muted" style="font-size:12px;align-self:center">Прегледът показва избраното, без да записва. Логото се качва отдолу.</span>
+  </div>
+</div>
+
+<h2 id="email">Email (SMTP) на тази фирма</h2>
+<div class="panel">
+  <div class="grid">
+    <label>SMTP сървър<input name="smtp_host" value="{{ s.smtp_host }}" placeholder="smtp.gmail.com / mail.abv.bg / ..."></label>
+    <label>Порт<input name="smtp_port" value="{{ s.smtp_port }}" inputmode="numeric"></label>
+    <label>Защита<select name="smtp_security">
+      {% for k, v in [('starttls', 'STARTTLS (587)'), ('ssl', 'SSL/TLS (465)'), ('none', 'Без (25)')] %}<option value="{{ k }}" {{ 'selected' if s.smtp_security == k }}>{{ v }}</option>{% endfor %}</select></label>
+    <label>Потребител<input name="smtp_user" value="{{ s.smtp_user }}" autocomplete="off"></label>
+    <label>Парола {% if has_pw %}<span class="pill">записана</span>{% endif %}
+      <input type="password" name="smtp_password" placeholder="{{ 'оставете празно, за да не се променя' if has_pw else '' }}" autocomplete="new-password"></label>
+    <label>От адрес (From)<input name="smtp_from" value="{{ s.smtp_from }}" placeholder="фактури@фирма.bg"></label>
+    <label>Име на подателя<input name="smtp_from_name" value="{{ s.smtp_from_name }}" placeholder="{{ s.company_name }}"></label>
+    <label class="chk"><input type="checkbox" name="smtp_bcc_self" value="1" {{ 'checked' if s.smtp_bcc_self == '1' }}> Скрито копие до подателя</label>
+    {% if has_pw %}<label class="chk"><input type="checkbox" name="smtp_password_clear" value="1"> Изтрий записаната парола</label>{% endif %}
+  </div>
+  <div class="grid" style="margin-top:10px">
+    <label style="grid-column:1/-1">Тема на писмото<input name="email_subject" value="{{ s.email_subject }}"></label>
+    <label style="grid-column:1/-1">Текст на писмото<textarea name="email_body" rows="8">{{ s.email_body }}</textarea></label>
+  </div>
+  <p class="muted" style="font-size:12px;margin:6px 0 0">Шаблони: <code>{вид}</code> <code>{Вид}</code> <code>{номер}</code> <code>{дата}</code> <code>{сума}</code> <code>{падеж}</code> <code>{фирма}</code> <code>{клиент}</code> <code>{iban}</code> <code>{линк}</code> — <code>{линк}</code> създава публичен адрес на документа.
+  Паролата се пази криптирана. За Gmail ползвайте „App password“.</p>
+</div>
+
+<div class="actions"><input type="hidden" name="anchor" id="anchor"><button class="btn primary">Запиши</button>
+  <a class="btn" href="{{ url_for('backup') }}">⬇ Архив на фирмата (JSON)</a></div>
+</form>
+
+<h2>Лого</h2>
+<div class="panel">
+  {% if s.logo %}<div style="margin-bottom:10px"><img src="{{ url_for('company_logo', v=s.logo.split('v=')[-1]) }}" class="logo-prev" alt="Лого"></div>{% endif %}
+  <form method="post" action="{{ url_for('settings_logo') }}" enctype="multipart/form-data" class="row">{{ csrf_field() }}
+    <label style="flex:1">PNG, JPG или WEBP (за най-добър вид — PNG с прозрачен фон)<input type="file" name="logo" accept="image/png,image/jpeg,image/webp,image/gif" required></label>
+    <button class="btn primary">Качи</button>
+  </form>
+  {% if s.logo %}<form method="post" action="{{ url_for('settings_logo') }}" style="margin-top:8px">{{ csrf_field() }}<input type="hidden" name="action" value="delete">
+    <button class="btn sm danger">Премахни логото</button></form>{% endif %}
+</div>
+
+<form method="post" action="{{ url_for('smtp_test') }}" class="panel row" style="margin-top:14px">{{ csrf_field() }}
+  <label>Тестово писмо до<input type="email" name="to" value="{{ g.user.email or s.company_email }}"></label>
+  <button class="btn">Изпрати тест (след запис)</button>
+</form>
+<script>
+function previewPdf() {
+  const f = document.getElementById('settingsform');
+  const q = new URLSearchParams({pdf_template: (f.querySelector('[name=pdf_template]:checked') || {}).value || 'classic',
+    pdf_accent: f.querySelector('[name=pdf_accent]').value, pdf_footer: f.querySelector('[name=pdf_footer]').value,
+    logo_size: f.querySelector('[name=logo_size]').value});
+  window.open('{{ url_for('pdf_preview') }}?' + q.toString(), '_blank');
+}
+</script>
+{% endblock %}

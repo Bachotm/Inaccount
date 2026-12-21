@@ -1,0 +1,20 @@
+# данните на приложението (база, secret_key, лога, качени файлове) — никога в git
+data/
+*.db
+*.db-wal
+*.db-shm
+secret_key
+.env
+# локалният compose с твоя домейн и пътища
+docker-compose.yml
+# архиви и ценови листи
+*.zip
+*.bak
+*.mdb
+*.accdb
+*.pdf
+*.xlsx
+*.csv
+__pycache__/
+*.pyc
+.ruff_cache/

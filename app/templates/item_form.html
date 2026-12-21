@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>{{ 'Нов артикул' if iid == 'new' else it.name }}</h1>
+<form method="post" class="panel">{{ csrf_field() }}
+  <div class="grid">
+    <label>Код<input name="code" value="{{ it.code or '' }}"></label>
+    <label style="grid-column:span 2">Наименование *<input name="name" value="{{ it.name or '' }}" required></label>
+    <label>Мярка<input name="unit" value="{{ it.unit or 'бр.' }}" list="units"></label>
+    <datalist id="units"><option value="бр."><option value="ч."><option value="кг"><option value="м"><option value="м²"><option value="л"><option value="услуга"><option value="месец"></datalist>
+    <label>Цена без ДДС, EUR<input name="price" value="{{ it.price|qty }}" inputmode="decimal"></label>
+    <label class="chk" style="grid-column:1/-1"><input type="checkbox" name="stock_tracked" value="1" {{ 'checked' if it.stock_tracked }}> Стока — следи наличността в склада</label>
+    <label>Минимално количество<input name="min_qty" value="{{ it.min_qty|qty if it.min_qty else '' }}" inputmode="decimal" placeholder="предупреждение под"></label>
+    <label>ДДС %<select name="vat_rate">{% for r in ['20', '9', '0'] %}<option {{ 'selected' if (it.vat_rate|qty) == r }}>{{ r }}</option>{% endfor %}</select></label>
+  </div>
+  <div class="actions" style="margin-top:12px"><button class="btn primary">Запиши</button><a class="btn" href="{{ url_for('items') }}">Отказ</a>{% if iid != 'new' and it.stock_tracked %}<a class="btn" href="{{ url_for('stock_item', iid=it.id) }}">Движения</a>{% endif %}</div>
+</form>
+{% if iid != 'new' %}
+<form method="post" action="{{ url_for('item_delete', iid=it.id) }}" onsubmit="return confirm('Изтриване?')">{{ csrf_field() }}<button class="btn danger">Изтрий</button></form>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,29 @@
+# Стек за Portainer (Stacks → Add stack → Web editor): готовият образ от GitHub, зад Traefik.
+# Промени: домейна (2 места), пътя до папката с данни и мрежата на Traefik.
+services:
+  invoice:
+    image: ghcr.io/bachotm/inaccount:latest
+    container_name: invoice
+    restart: unless-stopped
+    environment:
+      - TZ=Europe/Sofia
+      - PUBLIC_URL=https://faktura.example.bg
+      - ALLOW_REGISTRATION=false
+      - COOKIE_SECURE=1
+      - BEHIND_PROXY=1
+    volumes:
+      # абсолютен път на сървъра — Portainer няма „текуща папка“; собственик 1000:1000
+      - /srv/inaccount/data:/data
+    networks:
+      - proxy
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=proxy
+      - traefik.http.routers.invoice.rule=Host(`faktura.example.bg`)
+      - traefik.http.routers.invoice.entrypoints=websecure
+      - traefik.http.routers.invoice.tls.certresolver=cloudflare
+      - traefik.http.services.invoice.loadbalancer.server.port=8080
+
+networks:
+  proxy:
+    external: true

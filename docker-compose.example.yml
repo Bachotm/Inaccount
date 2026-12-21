@@ -1,0 +1,20 @@
+# Самостоятелно пускане с docker compose. За Portainer виж deploy/portainer-stack.yml.
+services:
+  invoice:
+    # готовият образ от GitHub; за локално строене от кода махни image: и сложи build: .
+    image: ghcr.io/bachotm/inaccount:latest
+    container_name: invoice
+    restart: unless-stopped
+    ports:
+      - "8085:8080"
+    environment:
+      - TZ=Europe/Sofia
+      # Публичният адрес, на който клиентите отварят фактурите (линкове в писмата)
+      - PUBLIC_URL=https://faktura.example.bg
+      # true = всеки може да регистрира фирма; false = само първият потребител, другите се създават от администратор
+      - ALLOW_REGISTRATION=false
+      # 1 при HTTPS (reverse proxy) — бисквитката за вход става Secure
+      - COOKIE_SECURE=1
+      # SECRET_KEY по избор: ако липсва, се генерира и пази в /data/secret_key
+    volumes:
+      - ./data:/data

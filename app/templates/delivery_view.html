@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Доставка {{ d.doc_number }}{% endblock %}
+{% block body %}
+<div class="row" style="justify-content:space-between;margin-bottom:10px">
+  <h1 style="margin:0">Доставка {{ d.doc_number or '' }} <span class="muted" style="font-weight:400">/ {{ d.doc_date|dbg }}</span></h1>
+  <a class="btn" href="{{ url_for('deliveries') }}">← Доставки</a>
+</div>
+<div class="panel kv">
+  <span class="muted">Доставчик</span><b>{{ d.supplier_name }}{% if d.supplier_eik %} · {{ d.supplier_eik }}{% endif %}</b>
+  {% if d.note %}<span class="muted">Бележка</span><span>{{ d.note }}</span>{% endif %}
+</div>
+<div class="tablewrap"><table class="list">
+  <thead><tr><th>Код</th><th>Артикул</th><th>Мярка</th><th class="num">Количество</th><th class="num">Доставна цена</th><th class="num">Стойност</th></tr></thead>
+  <tbody>{% for l in lines %}<tr><td>{{ l.code or '' }}</td><td><a href="{{ url_for('stock_item', iid=l.item_id) }}">{{ l.name }}</a></td><td>{{ l.unit }}</td>
+    <td class="num">{{ l.qty|qty }}</td><td class="num">{{ l.unit_cost|money }}</td><td class="num">{{ (l.qty|float * l.unit_cost|float)|money }}</td></tr>{% endfor %}</tbody>
+</table></div>
+<div class="sumbar"><span>Общо без ДДС: <b>{{ d.total|money }}</b></span></div>
+{% if g.role in ('owner', 'admin') %}
+<form method="post" action="{{ url_for('delivery_delete', did=d.id) }}" onsubmit="return confirm('Изтриване на доставката? Наличностите ще бъдат намалени.')">{{ csrf_field() }}
+  <button class="btn danger">Изтрий доставката</button></form>
+{% endif %}
+{% endblock %}
