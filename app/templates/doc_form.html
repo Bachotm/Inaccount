@@ -21,7 +21,7 @@
 
 <div class="panel" id="refbox" style="{{ '' if doc.doc_type in ('credit','debit') else 'display:none' }}">
   <div class="grid">
-    <label>Към фактура<select id="ref_pick"><option value="">— избери —</option>
+    <label>Към фактура<select id="ref_pick" data-search="търси по № или клиент"><option value="">— избери —</option>
       {% for i in invoices %}<option value="{{ i.id }}" data-n="{{ i.number }}" data-d="{{ i.doc_date }}" {{ 'selected' if doc.ref_doc_id|string == i.id|string }}>{{ i.number }} · {{ i.doc_date|dbg }} · {{ i.p_name }}</option>{% endfor %}
     </select></label>
     <label>Номер на фактурата<input name="ref_number" id="ref_number" value="{{ doc.ref_number or '' }}"></label>
@@ -32,7 +32,7 @@
 <h2>Получател</h2>
 <div class="panel">
   <div class="grid">
-    <label>Избор от партньори<select id="partner_pick"><option value="">— нов / ръчно —</option>
+    <label>Избор от партньори<select id="partner_pick" data-search="търси по име или ЕИК"><option value="">— нов / ръчно —</option>
       {% for p in partners %}<option value="{{ p.id }}" {{ 'selected' if doc.partner_id|string == p.id|string }}>{{ p.name }}{% if p.eik %} · {{ p.eik }}{% endif %}</option>{% endfor %}
     </select></label>
     <label>ЕИК / ЕГН
@@ -61,7 +61,6 @@
     <tbody id="lines"></tbody>
   </table>
   </div>
-  <datalist id="itemlist">{% for i in items %}<option value="{{ i.name }}">{% endfor %}</datalist>
   <div class="row" style="margin-top:10px;align-items:flex-start">
     <button type="button" class="btn" id="addline">+ Ред</button>
     <div class="totals" id="totals"></div>
@@ -94,7 +93,7 @@ const DEFAULT_VAT = {{ default_vat|tojson }};
 const STOCK = {{ stock_map|tojson }};
 const STOCK_MOVES = {{ (doc.doc_type == 'invoice')|tojson }};
 const $ = s => document.querySelector(s);
-const num = v => { const n = parseFloat(String(v ?? '').replace(',', '.').replace(/\s/g, '')); return isNaN(n) ? 0 : n; };
+const num = parseNum;
 const r2 = n => Math.round((n + Number.EPSILON) * 100) / 100;
 const fmt = n => n.toLocaleString('bg-BG', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const strip = v => { if (v === undefined || v === null) return ''; const s = String(v); return s.includes('.') ? s.replace(/0+$/, '').replace(/\.$/, '') : s; };
@@ -102,7 +101,7 @@ const strip = v => { if (v === undefined || v === null) return ''; const s = Str
 function addLine(l = {}) {
   const tr = document.createElement('tr');
   tr.innerHTML = `
-    <td class="c-name"><input name="l_name" list="itemlist" value=""><div class="stockinfo"></div></td>
+    <td class="c-name"><input name="l_name" data-items placeholder="🔍 търси или въведи" value=""><div class="stockinfo"></div></td>
     <td class="c-s"><input name="l_unit" value=""></td>
     <td class="c-s"><input name="l_qty" class="num" inputmode="decimal"></td>
     <td class="c-m"><input name="l_price" class="num" inputmode="decimal"></td>

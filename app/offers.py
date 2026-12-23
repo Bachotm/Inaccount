@@ -371,7 +371,11 @@ def init(A):
         partners = c.execute("SELECT * FROM partners WHERE company_id=? ORDER BY fold(name)", (g.company_id,)).fetchall()
         has_catalog = c.execute("SELECT 1 FROM catalog_items WHERE company_id=? AND active=1 LIMIT 1", (g.company_id,)).fetchone() is not None
         dv = s.get("default_vat", "20") if s.get("vat_registered") == "1" else "0"
-        return render_template("offer_form.html", o=o, lines=lines, partners=partners, has_catalog=has_catalog, default_vat=dv)
+        lv = A.stock.levels(c, g.company_id)
+        items = [{"id": r["id"], "code": r["code"] or "", "name": r["name"], "unit": r["unit"] or "бр.", "price": r["price"], "vat_rate": r["vat_rate"],
+                  "cost": str(lv[r["id"]]["avg_cost"]) if r["id"] in lv and lv[r["id"]]["avg_cost"] else ""}
+                 for r in c.execute("SELECT * FROM items WHERE company_id=? ORDER BY fold(name)", (g.company_id,))]
+        return render_template("offer_form.html", o=o, lines=lines, partners=partners, has_catalog=has_catalog, default_vat=dv, items=items)
 
     @app.get("/offers/new")
     def offer_new():
@@ -423,6 +427,12 @@ def init(A):
             errors.append("Добавете поне една позиция.")
         if not vals["offer_date"]:
             errors.append("Липсва дата.")
+        for l in raw:
+            bad = [l[k] for k in ("qty", "price", "discount", "vat_rate", "cost") if l["kind"] == "item" and not db.is_num(l[k])]
+            if bad:
+                errors.append(f"„{l['model'] or l['name']}“: „{bad[0]}“ не е валидно число.")
+        if not db.is_num(fm.get("discount", "")):
+            errors.append("Общата отстъпка не е валидно число.")
         with con() as c:
             if oid:
                 _offer_load(c, oid)

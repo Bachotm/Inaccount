@@ -122,3 +122,75 @@ table.offer-lines { min-width: 860px; }
 .offer-lines tr.opt .opt-l { color: var(--warn); font-weight: 600; }
 .offer-lines .c-s input { width: 56px; min-width: 0; }
 .offer-lines .c-m input { width: 80px; }
+
+/* шапка */
+header .brand { color: var(--ink); white-space: nowrap; }
+header .wrap { max-width: 1400px; } header nav { display: flex; min-width: 0; } header nav a { white-space: nowrap; }
+@media (min-width: 641px) and (max-width: 1320px) {
+  header .brand span { display: none; } header .brand { margin-right: 4px; }
+  header nav a { padding: 6px 8px; } .switcher select { max-width: 170px; } .co-name { max-width: 150px; }
+}
+@media (max-width: 1100px) {
+  header .wrap { padding: 6px 10px 0; }
+  header nav { order: 3; width: 100%; overflow-x: auto; scrollbar-width: none; padding-bottom: 6px; }
+  header nav::-webkit-scrollbar { display: none; }
+}
+.exp-grid > * { min-width: 0; }
+@media (max-width: 900px) { .exp-grid { grid-template-columns: minmax(0, 1fr); } }
+
+/* телефон */
+@media (max-width: 640px) {
+  header .brand span { display: none; } header .brand { margin-right: 0; font-size: 20px; }
+  header nav a { padding: 8px 11px; }
+  .co-name, .switcher select { max-width: 165px; }
+  .menu summary { max-width: 130px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  input:not([type=checkbox]):not([type=radio]), select, textarea { font-size: 16px; min-height: 40px; }
+  input[type=checkbox], input[type=radio] { width: 20px; height: 20px; flex: none; }
+  .btn { min-height: 40px; } .btn.sm { min-height: 36px; padding: 5px 11px; font-size: 13px; }
+  .panel { padding: 12px; }
+  label.chk { font-size: 14px; flex-wrap: wrap; } label.chk { display: block; } label.chk input { vertical-align: middle; margin: 0 6px 0 0; }
+
+  /* форми: две колони, широките полета — на цял ред */
+  .grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: end; }
+  .grid > * { min-width: 0; } .grid input, .grid select, .grid textarea { width: 100%; }
+  .grid input[type=checkbox], .grid input[type=radio] { width: 20px; }
+  .grid > [style*="span"], .grid > [style*="1/-1"], .grid > .chk, .grid > .actions,
+  .grid > label:has(.inline-btn), .grid > label:has([type=email]), .grid > label:has([type=file]),
+  .grid > label:has([name$=name]), .grid > label:has([name$=address]), .grid > label:has([id$=_pick]) { grid-column: 1 / -1 !important; }
+  .inline-btn, .bgdate { width: 100%; } .bgdate .bgdate-btn { padding: 4px 7px; }
+  .tpl-pick { grid-template-columns: 1fr; }
+
+  /* филтри */
+  form.row > label { flex: 1 1 40%; min-width: 0; } form.row > label > input:not([type=checkbox]), form.row > label > select { width: 100%; }
+  .share { flex-wrap: wrap; } .share input { flex: 1 1 100%; }
+  .sumbar { flex-wrap: wrap; gap: 4px 18px; }
+
+  /* списъци -> карти */
+  .tablewrap:has(> table.list) { border: 0; overflow: visible; border-radius: 0; }
+  table.list, table.list tbody { display: block; background: none; }
+  table.list thead { display: none; }
+  table.list tr { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: flex-end; background: var(--panel); border: 1px solid var(--line);
+    border-radius: 10px; padding: 10px 12px; margin-bottom: 8px; }
+  table.list td { border: 0; padding: 0; max-width: 100%; min-width: 0; text-align: left !important; overflow-wrap: anywhere; }
+  table.list tr:hover td { background: none; }
+  table.list td.void { display: none; } table.list td.full { flex: 1 1 100%; }
+  table.list td[data-l]:not([data-l=""])::before { content: attr(data-l); display: block; font-size: 11px; font-weight: 400; color: var(--muted); white-space: normal; }
+
+  /* редове на документ/оферта/доставка/разход */
+  table.list.lines { min-width: 0; }
+  table.lines:not(.view) tr { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; align-items: end; }
+  table.lines:not(.view) td { grid-column: span 2; width: auto; min-width: 0; }
+  table.lines:not(.view) td input:not([type=checkbox]) { width: 100%; min-width: 0; }
+  table.lines:not(.view) td.c-name, table.lines:not(.view) td.full { grid-column: 1 / -1; }
+  table.lines .num input, table.lines input.num { text-align: left !important; }
+  .offer-lines td.c-b, .offer-lines td.c-m2 { grid-column: span 3 !important; }
+  .offer-lines td.mv { grid-column: 1 / -1 !important; display: flex; gap: 6px; }
+  .offer-lines .mv .btn { min-height: 36px; min-width: 40px; justify-content: center; font-size: 14px; } .offer-lines .mv .btn.danger { margin-left: auto; }
+  .offer-lines .c-amt { padding: 0; } table.lines td.amt, .offer-lines td.c-amt { font-weight: 600; padding-bottom: 9px; }
+  .opt-l { font-size: 14px; }
+  table.lines:not(.offer-lines) td:has(> .btn.danger) { grid-column: 1 / -1; display: flex; justify-content: flex-end; }
+}
+.combo { right: auto; z-index: 40; max-height: min(340px, 45vh); }
+.combo .cat-item { min-height: 40px; }
+.combo .ci-main { overflow-wrap: anywhere; }
+[hidden] { display: none !important; }

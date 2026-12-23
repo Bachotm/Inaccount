@@ -7,7 +7,7 @@
 <div class="panel grid">
   <label>Дата *<input type="date" name="doc_date" value="{{ f.doc_date or '' }}" required></label>
   <label>№ на фактурата на доставчика<input name="doc_number" value="{{ f.doc_number or '' }}"></label>
-  <label>Избор от партньори<select id="supplier_pick"><option value="">— нов / ръчно —</option>
+  <label>Избор от партньори<select id="supplier_pick" data-search="търси по име или ЕИК"><option value="">— нов / ръчно —</option>
     {% for p in partners %}<option value="{{ p.id }}" {{ 'selected' if f.supplier_id|string == p.id|string }}>{{ p.name }}{% if p.eik %} · {{ p.eik }}{% endif %}</option>{% endfor %}</select></label>
   <label>ЕИК
     <span class="inline-btn"><input name="supplier_eik" id="s_eik" value="{{ f.supplier_eik or '' }}" inputmode="numeric" maxlength="13">
@@ -24,7 +24,6 @@
     <thead><tr><th>Артикул</th><th>Мярка</th><th class="num">Количество</th><th class="num">Доставна цена без ДДС</th><th class="num">Стойност</th><th></th></tr></thead>
     <tbody id="lines"></tbody>
   </table></div>
-  <datalist id="itemlist">{% for i in items %}<option value="{{ i.name }}">{% endfor %}</datalist>
   <div class="row" style="margin-top:10px;justify-content:space-between">
     <button type="button" class="btn" id="addline">+ Ред</button>
     <div><span class="muted">Общо без ДДС:</span> <b id="total">0,00</b></div>
@@ -40,11 +39,11 @@ const ITEMS = {{ items|map('dict')|list|tojson }};
 const PARTNERS = {{ partners|map('dict')|list|tojson }};
 const INIT = {{ lines|tojson }};
 const $ = s => document.querySelector(s);
-const num = v => { const n = parseFloat(String(v ?? '').replace(',', '.').replace(/\s/g, '')); return isNaN(n) ? 0 : n; };
+const num = parseNum;
 const fmt = n => n.toLocaleString('bg-BG', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 function addLine(l = {}) {
   const tr = document.createElement('tr');
-  tr.innerHTML = `<td class="c-name"><input name="l_name" list="itemlist"></td><td class="c-s"><input name="l_unit"></td>
+  tr.innerHTML = `<td class="c-name"><input name="l_name" data-items placeholder="🔍 търси или въведи"></td><td class="c-s"><input name="l_unit"></td>
     <td class="c-s"><input name="l_qty" class="num" inputmode="decimal"></td><td class="c-m"><input name="l_cost" class="num" inputmode="decimal"></td>
     <td class="num c-m amt">0,00</td><td><input type="hidden" name="l_item"><button type="button" class="btn sm danger">✕</button></td>`;
   const [n, u, q, c, iid] = tr.querySelectorAll('input');

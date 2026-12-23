@@ -20,7 +20,7 @@
 <h2>Клиент</h2>
 <div class="panel">
   <div class="grid">
-    <label>Избор от партньори<select id="partner_pick"><option value="">— нов / ръчно —</option>
+    <label>Избор от партньори<select id="partner_pick" data-search="търси по име или ЕИК"><option value="">— нов / ръчно —</option>
       {% for p in partners %}<option value="{{ p.id }}" {{ 'selected' if o.partner_id|string == p.id|string }}>{{ p.name }}{% if p.eik %} · {{ p.eik }}{% endif %}</option>{% endfor %}</select></label>
     <label>ЕИК
       <span class="inline-btn"><input name="p_eik" id="p_eik" value="{{ o.p_eik or '' }}" inputmode="numeric" maxlength="13">
@@ -41,7 +41,7 @@
 <h2>Позиции</h2>
 <div class="panel">
   <div class="cat-search">
-    <input id="cq" placeholder="{{ '🔍 Търси в каталога: модел, описание или марка…' if has_catalog else 'Каталогът е празен — добавете ценова листа в Каталог, или въвеждайте ръчно' }}" {{ '' if has_catalog else 'disabled' }}>
+    <input id="cq" placeholder="{{ '🔍 Търси в каталога и в „Стоки и услуги“: модел, описание, марка…' if has_catalog else '🔍 Търси в „Стоки и услуги“ (няма ценова листа в Каталог)' }}" autocomplete="off">
     <div id="cres" class="cat-res" hidden></div>
   </div>
   <div class="tablewrap" style="margin-top:8px"><table class="list lines offer-lines">
@@ -74,10 +74,11 @@
 
 <script>
 const PARTNERS = {{ partners|map('dict')|list|tojson }};
+const ITEMS = {{ items|tojson }};
 const INIT = {{ lines|tojson }};
 const DEFAULT_VAT = {{ default_vat|tojson }};
 const $ = s => document.querySelector(s);
-const num = v => { const n = parseFloat(String(v ?? '').replace(/\s/g, '').replace(',', '.')); return isNaN(n) ? 0 : n; };
+const num = parseNum;
 const r2 = n => Math.round((n + Number.EPSILON) * 100) / 100;
 const fmt = n => n.toLocaleString('bg-BG', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const strip = v => { if (v === undefined || v === null || v === 'None') return ''; const s = String(v); return s.includes('.') ? s.replace(/0+$/, '').replace(/\.$/, '') : s; };
@@ -92,7 +93,7 @@ function addRow(l = {}, before = null) {
   const mv = `<td class="mv"><button type="button" class="btn sm" data-up title="Нагоре">↑</button><button type="button" class="btn sm" data-dn title="Надолу">↓</button><button type="button" class="btn sm danger" data-del title="Изтрий реда">✕</button></td>`;
   if (kind === 'item') {
     tr.innerHTML = mv + `<td class="c-b"><input name="l_brand"></td><td class="c-m2"><input name="l_model"></td>
-      <td class="c-name"><input name="l_name"><div class="li-sub"><label class="opt-l" title="Показва се в офертата като опция, но не влиза в общата сума"><input type="checkbox" class="optbox"> по избор</label><span class="li-meta muted"></span></div></td><td class="c-s"><input name="l_unit"></td>
+      <td class="c-name"><input name="l_name" data-items placeholder="🔍 търси или въведи"><div class="li-sub"><label class="opt-l" title="Показва се в офертата като опция, но не влиза в общата сума"><input type="checkbox" class="optbox"> по избор</label><span class="li-meta muted"></span></div></td><td class="c-s"><input name="l_unit"></td>
       <td class="c-s"><input name="l_qty" class="num" inputmode="decimal"></td><td class="c-m"><input name="l_price" class="num" inputmode="decimal"></td>
       <td class="c-s"><input name="l_discount" class="num" inputmode="decimal"></td><td class="c-s"><input name="l_vat" class="num" inputmode="decimal"></td>
       <td class="num c-amt"><span class="amt">0,00</span>${hid('kind')}${hid('cost')}${hid('optional')}${hid('catalog')}${hid('image')}</td>`;
@@ -109,6 +110,12 @@ function addRow(l = {}, before = null) {
     tr.querySelector('.optbox').checked = !!l.optional;
     tr.querySelector('.optbox').onchange = e => { set('optional', e.target.checked ? '1' : '0'); tr.classList.toggle('opt', e.target.checked); recalc(); };
     tr.classList.toggle('opt', !!l.optional);
+    tr.querySelector('[name=l_name]').addEventListener('itempick', e => {
+      const it = e.detail;
+      if (it.code && !tr.querySelector('[name=l_model]').value) set('model', it.code);
+      set('unit', it.unit || 'бр.'); set('price', strip(it.price)); set('vat', DEFAULT_VAT === '0' ? '0' : strip(it.vat_rate)); set('cost', strip(it.cost));
+      set('catalog', ''); recalc();
+    });
   }
   tr.querySelector('[data-del]').onclick = () => { tr.remove(); recalc(); };
   tr.querySelector('[data-up]').onclick = () => { if (tr.previousElementSibling) tr.parentNode.insertBefore(tr, tr.previousElementSibling); };
@@ -158,8 +165,8 @@ let timer = null, results = [], sel = -1;
 const cq = $('#cq'), cres = $('#cres');
 function addFromCatalog(it) {
   const empty = [...$('#lines').querySelectorAll('tr.k-item')].find(tr => !tr.querySelector('[name=l_model]').value && !tr.querySelector('[name=l_name]').value);
-  const row = {kind: 'item', brand: it.brand, model: it.model, name: it.name, unit: it.unit, qty: 1, price: it.price, cost: it.cost,
-               catalog_item_id: it.id, image_url: it.image_url, vat_rate: DEFAULT_VAT};
+  const row = {kind: 'item', brand: it.brand, model: it.own && it.model === it.name ? '' : it.model, name: it.name, unit: it.unit, qty: 1, price: it.price, cost: it.cost,
+               catalog_item_id: it.own ? '' : it.id, image_url: it.image_url, vat_rate: it.own && DEFAULT_VAT !== '0' ? it.vat_rate : DEFAULT_VAT};
   if (empty) { const nr = addRow(row, empty); empty.remove(); nr.querySelector('[name=l_qty]').focus(); }
   else addRow(row).querySelector('[name=l_qty]').select();
   cq.value = ''; cres.hidden = true; recalc();
@@ -168,7 +175,7 @@ function render() {
   cres.innerHTML = results.length ? results.map((r, i) => `<div class="cat-item ${i === sel ? 'sel' : ''}" data-i="${i}">
     ${r.image_url ? `<img src="${esc(r.image_url)}" alt="" loading="lazy">` : '<span class="noimg"></span>'}
     <div class="ci-main"><b>${esc(r.model)}</b> <span class="muted">${esc(r.brand)}</span><div class="ci-name">${esc(r.name)}</div></div>
-    <div class="ci-price"><b>${fmt(num(r.price))}</b><div class="muted">дост. ${fmt(num(r.cost))} · ${esc(r.stock || '')}</div></div></div>`).join('')
+    <div class="ci-price"><b>${fmt(num(r.price))}</b><div class="muted">${r.own ? 'Стоки и услуги' : `дост. ${fmt(num(r.cost))} · ${esc(r.stock || '')}`}</div></div></div>`).join('')
     : '<div class="muted" style="padding:10px">Няма намерени артикули.</div>';
   cres.hidden = false;
   cres.querySelectorAll('.cat-item').forEach(el => el.onmousedown = e => { e.preventDefault(); addFromCatalog(results[+el.dataset.i]); });
@@ -179,7 +186,8 @@ cq && cq.addEventListener('input', () => {
   if (q.length < 2) { cres.hidden = true; return; }
   timer = setTimeout(async () => {
     const r = await fetch('{{ url_for('api_catalog') }}?q=' + encodeURIComponent(q));
-    results = await r.json(); sel = results.length ? 0 : -1; render();
+    const own = searchItems(ITEMS, q, 10).map(i => ({own: true, brand: '', model: i.code || i.name, name: i.name, unit: i.unit, price: i.price, cost: i.cost, vat_rate: i.vat_rate}));
+    results = own.concat(await r.json()); sel = results.length ? 0 : -1; render();
   }, 200);
 });
 cq && cq.addEventListener('keydown', e => {

@@ -64,6 +64,18 @@ app.jinja_env.globals.update(
     LOGO_CSS={"s": "max-height:40px;max-width:160px", "m": "max-height:56px;max-width:220px", "l": "max-height:80px;max-width:320px", "xl": "max-height:110px;max-width:440px"},
     csrf_field=lambda: Markup(f'<input type="hidden" name="csrf" value="{csrf_token()}">'),
     csrf_token=csrf_token)
+
+
+def static_v(name):
+    """Адрес на статичен файл с версия — след обновяване браузърът зарежда новия без Ctrl+F5."""
+    try:
+        v = int(os.path.getmtime(os.path.join(app.static_folder, name)))
+    except OSError:
+        v = 0
+    return url_for("static", filename=name, v=v)
+
+
+app.jinja_env.globals["static_v"] = static_v
 app.jinja_env.filters.update(money=money, qty=qty_fmt, dbg=d_bg, dict=dict, uprice=uprice)
 
 
@@ -501,8 +513,8 @@ def _form_ctx(c, doc, lines):
     for r in c.execute("SELECT id FROM items WHERE company_id=? AND stock_tracked=1", (g.company_id,)):
         stock_map.setdefault(r["id"], 0.0)
     return dict(doc=doc, lines=lines, stock_map=stock_map,
-                partners=c.execute("SELECT * FROM partners WHERE company_id=? ORDER BY name", (g.company_id,)).fetchall(),
-                items=c.execute("SELECT * FROM items WHERE company_id=? ORDER BY name", (g.company_id,)).fetchall(),
+                partners=c.execute("SELECT * FROM partners WHERE company_id=? ORDER BY fold(name)", (g.company_id,)).fetchall(),
+                items=c.execute("SELECT * FROM items WHERE company_id=? ORDER BY fold(name)", (g.company_id,)).fetchall(),
                 invoices=c.execute("SELECT id, number, doc_date, p_name FROM documents WHERE company_id=? AND doc_type='invoice' "
                                    "ORDER BY id DESC LIMIT 300", (g.company_id,)).fetchall(),
                 default_vat=s.get("default_vat", "20") if s.get("vat_registered") == "1" else "0")
@@ -582,6 +594,10 @@ def doc_save():
         errors.append("Липсва получател.")
     if not number.isdigit() or len(number) != 10:
         errors.append("Номерът трябва да е до 10 цифри.")
+    for i, r in enumerate(raw, 1):
+        for k, lbl in (("qty", "количество"), ("price", "цена"), ("discount", "отстъпка"), ("vat_rate", "ДДС")):
+            if not db.is_num(r[k]):
+                errors.append(f"Ред {i} („{r['name']}“): „{r[k]}“ не е валидно число ({lbl}).")
     if any(t["rate"] == 0 for t in totals) and not fm.get("vat_reason", "").strip() and doc_type != "proforma":
         errors.append("При 0% ДДС е нужно основание за неначисляване.")
 
@@ -645,6 +661,14 @@ def doc_save():
             c.execute("UPDATE offers SET doc_id=?, status=CASE WHEN status IN ('draft','sent') THEN 'accepted' ELSE status END "
                       "WHERE id=? AND company_id=?", (doc_id, int(fm["from_offer"]), g.company_id))
     flash(f"{DOC_TYPES[doc_type]} № {number} е записан(а).", "ok")
+    if doc_type != "proforma":
+        with con() as c:
+            later = c.execute("SELECT number, doc_date FROM documents WHERE company_id=? AND doc_type!='proforma' AND status!='cancelled' "
+                              "AND CAST(number AS INTEGER)<? AND doc_date>? ORDER BY doc_date DESC LIMIT 1",
+                              (g.company_id, int(number), vals["doc_date"])).fetchone()
+        if later:
+            flash(f"Внимание: датата {d_bg(vals['doc_date'])} е по-ранна от тази на предходен документ № {later['number']} "
+                  f"({d_bg(later['doc_date'])}). Проверете дали е вярна.", "error")
     for name, avail, need in short:
         flash(f"Внимание: „{name}“ — наличност {qty_fmt(avail)}, фактурирани {qty_fmt(need)}. Складът минава в минус.", "error")
     return redirect(url_for("doc_view", doc_id=doc_id))
@@ -865,8 +889,14 @@ def partner_edit(pid):
     with con() as c:
         if request.method == "POST":
             vals = [request.form.get(k, "").strip() for k in P_FIELDS]
+            dup = c.execute("SELECT id, name FROM partners WHERE company_id=? AND eik=? AND id!=?",
+                            (g.company_id, vals[1], pid if pid != "new" else 0)).fetchone() if vals[1] else None
+            if vals[0] and vals[1].isdigit() and len(vals[1]) in (9, 13) and not db.eik_valid(vals[1]) and not dup:
+                flash(f"Внимание: ЕИК {vals[1]} не минава контролната проверка — вероятно има сгрешена цифра.", "error")
             if not vals[0]:
                 flash("Името е задължително.", "error")
+            elif dup:
+                flash(f"Вече има партньор с ЕИК {vals[1]}: „{dup['name']}“. Редактирайте него, вместо да създавате втори.", "error")
             elif pid == "new":
                 c.execute(f"INSERT INTO partners (company_id, {', '.join(P_FIELDS)}) VALUES (?, {', '.join('?' * len(P_FIELDS))})",
                           [g.company_id] + vals)
@@ -877,7 +907,7 @@ def partner_edit(pid):
                           vals + [pid, g.company_id])
                 flash("Партньорът е обновен.", "ok")
                 return redirect(url_for("partners"))
-        p = dict.fromkeys(P_FIELDS, "") if pid == "new" else \
+        p = dict(zip(P_FIELDS, vals)) if request.method == "POST" else dict.fromkeys(P_FIELDS, "") if pid == "new" else \
             c.execute("SELECT * FROM partners WHERE id=? AND company_id=?", (pid, g.company_id)).fetchone()
         if p is None:
             abort(404)
@@ -914,7 +944,10 @@ def item_edit(iid):
             vals[4] = str(db.dec(vals[4], "20"))
             vals[5] = 1 if request.form.get("stock_tracked") else 0
             vals[6] = str(db.dec(vals[6])) if vals[6] else ""
-            if not vals[1]:
+            bad = [request.form.get(k) for k in ("price", "vat_rate", "min_qty") if not db.is_num(request.form.get(k, ""))]
+            if bad:
+                flash(f"„{bad[0]}“ не е валидно число.", "error")
+            elif not vals[1]:
                 flash("Наименованието е задължително.", "error")
             else:
                 if iid == "new":
