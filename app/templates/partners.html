@@ -8,8 +8,8 @@
 <div class="tablewrap"><table class="list">
   <thead><tr><th>Име</th><th>ЕИК</th><th>ДДС №</th><th>Град</th><th>МОЛ</th><th class="num">Документи</th><th></th></tr></thead>
   <tbody>{% for p in rows %}
-    <tr><td><a href="{{ url_for('partner_edit', pid=p.id) }}">{{ p.name }}</a></td><td>{{ p.eik }}</td><td>{{ p.vat_no }}</td>
-      <td>{{ p.city }}</td><td>{{ p.mol }}</td><td class="num">{{ p.docs }}</td>
+    <tr><td><a href="{{ url_for('partner_edit', pid=p.id) }}">{{ p.name }}</a></td><td>{{ p.eik or '' }}</td><td>{{ p.vat_no or '' }}</td>
+      <td>{{ p.city or '' }}</td><td>{{ p.mol or '' }}</td><td class="num">{{ p.docs }}</td>
       <td><a class="btn sm" href="{{ url_for('documents', q=p.eik or p.name) }}">Документи</a></td></tr>
   {% else %}<tr><td colspan="7" class="muted" style="text-align:center;padding:20px">Няма партньори.</td></tr>{% endfor %}</tbody>
 </table></div>

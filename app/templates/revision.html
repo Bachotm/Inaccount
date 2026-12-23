@@ -7,7 +7,7 @@
 </div>
 {% if others %}
 <form method="post" class="panel row">{{ csrf_field() }}<input type="hidden" name="action" value="add_item">
-  <label style="flex:1">Добави артикул в склада<select name="item_id">{% for o in others %}<option value="{{ o.id }}">{{ o.name }}{% if o.code %} · {{ o.code }}{% endif %}</option>{% endfor %}</select></label>
+  <label style="flex:1">Добави артикул в склада<select name="item_id" data-search="търси по име или код">{% for o in others %}<option value="{{ o.id }}">{{ o.name }}{% if o.code %} · {{ o.code }}{% endif %}</option>{% endfor %}</select></label>
   <button class="btn">Добави</button>
 </form>
 {% endif %}

@@ -23,8 +23,7 @@
   <label>ЕИК
     <span class="inline-btn"><input name="supplier_eik" id="s_eik" value="{{ e.supplier_eik or '' }}" inputmode="numeric" maxlength="13">
       <button class="btn" id="s_eik_btn" type="button">🔍</button></span><span id="s_eik_status" class="eik-status"></span></label>
-  <label style="grid-column:span 2">Име *<input name="supplier_name" id="s_name" value="{{ e.supplier_name or '' }}" required list="plist"></label>
-  <datalist id="plist">{% for p in partners %}<option value="{{ p.name }}">{% endfor %}</datalist>
+  <label style="grid-column:span 2">Име *<input name="supplier_name" id="s_name" value="{{ e.supplier_name or '' }}" required data-partners autocomplete="off" placeholder="🔍 търси или въведи"></label>
   <label>ДДС №<input name="supplier_vat" id="s_vat" value="{{ e.supplier_vat or '' }}"></label>
   <label class="chk" style="grid-column:1/-1"><input type="checkbox" name="save_partner" value="1" {{ '' if e.supplier_id else 'checked' }}> Запиши доставчика в Партньори</label>
 </div>
@@ -50,7 +49,6 @@
     <thead><tr><th>Наименование</th><th>Мярка</th><th class="num">Кол.</th><th class="num">Ед. цена без ДДС</th><th class="num">ДДС %</th><th class="num">Стойност</th><th></th></tr></thead>
     <tbody id="xlines"></tbody>
   </table></div>
-  <datalist id="itemlist">{% for i in items %}<option value="{{ i.name }}">{% endfor %}</datalist>
   <div class="row" style="margin-top:8px;justify-content:space-between">
     <button type="button" class="btn sm" id="xadd">+ Ред</button>
     <span class="muted" style="font-size:12px">Сума на редовете: <b id="xsum">0.00</b> <span id="xsumchk" class="eik-status"></span></span>
@@ -102,7 +100,7 @@
 
 <script>
 const $ = s => document.querySelector(s);
-const num = v => { const n = parseFloat(String(v ?? '').replace(/\s/g, '').replace(',', '.')); return isNaN(n) ? 0 : n; };
+const num = parseNum;
 const r2 = n => Math.round((n + Number.EPSILON) * 100) / 100;
 const f2 = n => r2(n).toFixed(2);
 function check() {
@@ -121,7 +119,7 @@ const XLINES = {{ e.lines|tojson }};
 const strip = v => { if (v === undefined || v === null) return ''; const s = String(v); return s.includes('.') ? s.replace(/0+$/, '').replace(/\.$/, '') : s; };
 function xadd(l = {}) {
   const tr = document.createElement('tr');
-  tr.innerHTML = `<td class="c-name"><input name="x_name" list="itemlist"></td><td class="c-s"><input name="x_unit"></td>
+  tr.innerHTML = `<td class="c-name"><input name="x_name" data-items placeholder="🔍 търси или въведи"></td><td class="c-s"><input name="x_unit"></td>
     <td class="c-s"><input name="x_qty" class="num" inputmode="decimal"></td><td class="c-m"><input name="x_price" class="num" inputmode="decimal"></td>
     <td class="c-s"><input name="x_vat" class="num" inputmode="decimal"></td><td class="num c-m amt">0.00</td>
     <td><input type="hidden" name="x_item"><button type="button" class="btn sm danger">✕</button></td>`;

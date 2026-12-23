@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{% block title %}Фактуриране{% endblock %}</title>
-<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
-<script src="{{ url_for('static', filename='app.js') }}"></script>
+<link rel="stylesheet" href="{{ static_v('style.css') }}">
+<script src="{{ static_v('app.js') }}"></script>
 </head>
 <body>
 {% if g.user %}
 <header><div class="wrap">
-  <span class="brand">🧾 Фактуриране</span>
+  <a class="brand" href="{{ url_for('documents') if g.company_id else '/' }}">🧾 <span>Фактуриране</span></a>
   {% if g.company_id %}
   <nav>
     {% set ep = request.endpoint or '' %}

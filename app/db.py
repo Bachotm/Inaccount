@@ -1,4 +1,5 @@
 import os
+import re
 import secrets
 import sqlite3
 from decimal import Decimal, ROUND_HALF_UP
@@ -168,16 +169,31 @@ DEFAULT_SETTINGS = {
     "email_body": "Здравейте,\n\nИзпращаме Ви {вид} № {номер} от {дата} на стойност {сума} {валута}."
                   "\nСрок за плащане: {падеж}.\n\nМожете да я видите и изтеглите тук:\n{линк}\n\nПоздрави,\n{фирма}",
 }
-_OLD_EMAIL_BODY = DEFAULT_SETTINGS["email_body"].replace("{сума} {валута}.", "{сума} EUR.")
 SETTINGS_FIELDS = [k for k in DEFAULT_SETTINGS if k not in ("smtp_password", "logo")]
 
 D2 = Decimal("0.01")
 
 
+def norm_num(v) -> str:
+    """„1 234,50“, „1.234,50“ и „1,234.50“ -> „1234.50“: при два вида разделители последният е десетичният."""
+    s = re.sub(r"[\s\u00a0\u202f]", "", str(v if v is not None else ""))
+    if "," in s and "." in s:
+        s = s.replace(",", "") if s.rfind(".") > s.rfind(",") else s.replace(".", "").replace(",", ".")
+    elif s.count(",") > 1 or s.count(".") > 1:
+        s = s.replace(",", "").replace(".", "")
+    return s.replace(",", ".")
+
+
+def is_num(v) -> bool:
+    """Празно или разпознаваемо число."""
+    return bool(re.fullmatch(r"[+-]?(\d+(\.\d*)?|\.\d+)(E[+-]?\d{1,2})?|", norm_num(v)))
+
+
 def dec(v, default="0") -> Decimal:
     try:
-        s = str(v).strip().replace(",", ".").replace(" ", "").replace(" ", "")
-        return Decimal(s) if s else Decimal(default)
+        s = norm_num(v)
+        d = Decimal(s) if s else Decimal(default)
+        return d if d.is_finite() else Decimal(default)
     except Exception:
         return Decimal(default)
 
@@ -262,8 +278,8 @@ def get_settings(con, company_id) -> dict:
     s = dict(DEFAULT_SETTINGS)
     s.update({r["key"]: r["value"] for r in con.execute(
         "SELECT key, value FROM company_settings WHERE company_id = ?", (company_id,))})
-    if s.get("email_body") == _OLD_EMAIL_BODY:  # непроменен стар шаблон с твърдо „EUR“
-        s["email_body"] = DEFAULT_SETTINGS["email_body"]
+    # старият шаблон беше с твърдо „EUR“; документите отпреди 2026 г. са в лева
+    s["email_body"] = (s.get("email_body") or "").replace("{сума} EUR", "{сума} {валута}")
     return s
 
 
